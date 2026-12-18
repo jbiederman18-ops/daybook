@@ -4255,7 +4255,8 @@ function nearMiss(a, b, max){
 }
 function wordCost(t, w, last, fuzzy, whole){
   if (w === t) return 0;
-  if (!whole && t.length >= 2 && w.startsWith(t)) return (last ? 0.4 : 0.8) + Math.min(0.8, (w.length - t.length) * 0.08);
+  // One letter counts only while it's the word being typed ("chicken b").
+  if (!whole && (t.length >= 2 || last) && w.startsWith(t)) return (last ? 0.4 : 0.8) + Math.min(0.8, (w.length - t.length) * 0.08);
   if (t.length >= 4 && w.includes(t)) return 2.2;
   if (fuzzy && t.length >= 4 && w[0] === t[0]){
     const max = t.length >= 7 ? 2 : 1;
@@ -4312,11 +4313,13 @@ function searchScore(rec, parts, slots, fuzzy){
   return score;
 }
 /* Returns [{rec, score}] sorted, best first. Typo tolerance only runs when
-   the exact pass comes back thin, so it can't crowd out real matches. */
+   the exact pass finds nothing at all. Topping up a thin exact pass put
+   near-misses on screen ("cheerios" filled the list with Cherries) and
+   pushed the database rows, where the right brand was, out of sight. */
 function searchRank(list, partsOf, q, opts){
   const slots = searchQuery(q);
   if (!slots.length) return [];
-  const want = (opts && opts.enough) || 5;
+  const want = opts && opts.enough != null ? opts.enough : 5;
   const pass = fuzzy => {
     const out = [];
     list.forEach((rec, i)=>{
@@ -4326,10 +4329,7 @@ function searchRank(list, partsOf, q, opts){
     return out;
   };
   let hits = pass(false);
-  if (hits.length < want){
-    const seen = new Set(hits.map(h=>h.rec));
-    pass(true).forEach(h=>{ if (!seen.has(h.rec)) hits.push(h); });
-  }
+  if (!hits.length && want > 0) hits = pass(true);
   if (opts && opts.adjust) hits.forEach(h=>{ h.score += opts.adjust(h.rec, h.score) || 0; });
   hits.sort((a,b)=>a.score - b.score || a.i - b.i);
   return hits;
@@ -6348,14 +6348,19 @@ async function runSearch(q, force){
   const alive = ()=> seq === searchSeq && document.body.contains(net);
   const localRows = out.__localRows || 0;
 
-  const path = 'foods/search?api_key='+encodeURIComponent(S.settings.usdaKey)+
-    '&query='+encodeURIComponent(q)+'&pageSize=25'+
+  // USDA's default matches ANY word, so "quest bar" came back as 17,000
+  // foods led by Sea Quest candy and every other bar, and the Quest bars
+  // never made the page. Ask for every word; only if that finds nothing
+  // (a typo, a word USDA doesn't use) fall back to any word.
+  const path = all => 'foods/search?api_key='+encodeURIComponent(S.settings.usdaKey)+
+    '&query='+encodeURIComponent(q)+'&pageSize=50&requireAllWords='+all+
     '&dataType='+encodeURIComponent('Foundation,SR Legacy,Survey (FNDDS),Branded');
 
   try {
     let d = searchCache.get(q);
     if (!d){
-      d = await fdcFetch(path, {signal:ac.signal});
+      d = await fdcFetch(path(true), {signal:ac.signal});
+      if (!(d.foods || []).length) d = await fdcFetch(path(false), {signal:ac.signal});
       searchCache.set(q, d);
       if (searchCache.size > 60) searchCache.delete(searchCache.keys().next().value);
     }
