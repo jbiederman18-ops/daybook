@@ -5334,11 +5334,46 @@ function searchLocal(q, limit){
   SEEN.forEach(f=>{ if (f && !taken.has(f.id)){ taken.add(f.id); list.push(f); } });
   const mine = list.length;
   (PACK || []).forEach(f=>{ if (!taken.has(f.id)){ taken.add(f.id); list.push(f); } });
-  return searchRank(list, f=>[f.name, f.brand], q, {enough: Math.min(limit || 5, 5),
+  const ranked = searchRank(list, f=>[f.name, f.brand], q, {enough: Math.min(limit || 5, 5),
       adjust: f=>popBonus(f.id) + pickBonus(q, 'f:'+f.id)})
     .map(h=>({f: h.rec, score: h.score - (h.i < mine ? 0.15 : 0), i: h.i}))
     .sort((a,b)=>a.score - b.score || a.i - b.i)
-    .slice(0, limit).map(h=>h.f);
+    .map(h=>h.f);
+  return dedupeFoods(ranked, f=>dupeView(f.name, f.brand, f.kcal), limit);
+}
+
+/* ---------- duplicate branded rows ----------
+   USDA keeps a record per package: the same cereal in a box, a pouch and a
+   new label is three or four rows with the same name, the same maker and
+   the same calories, which is one food as far as anyone logging it can
+   tell. Two branded rows are the same when the names match, one brand's
+   words sit inside the other's ("Cheerios, General Mills Sales Inc." and
+   "General Mills"), and the calories are within 3%. A real difference in
+   calories still gets its own row. Generic foods are left alone. */
+const BRAND_FILLER = new Set(['inc','llc','ltd','co','corp','corporation','company','sales','the']);
+function brandWords(b){
+  return searchNorm(b).replace(/[,()]/g, ' ').split(' ').filter(w=>w && !BRAND_FILLER.has(w));
+}
+function dupeView(name, brand, kcal){
+  return {name: searchNorm(name).replace(/[^a-z0-9]/g, ''), brand: brandWords(brand), kcal: +kcal};
+}
+function sameBranded(a, b){
+  if (!a.brand.length || !b.brand.length || a.name !== b.name) return false;
+  const [s, l] = a.brand.length <= b.brand.length ? [a.brand, b.brand] : [b.brand, a.brand];
+  if (!s.every(w=>l.includes(w))) return false;
+  return Math.abs(a.kcal - b.kcal) <= Math.max(3, Math.max(a.kcal, b.kcal) * 0.03);
+}
+/* Keeps the first of each, in the order given, up to limit. against holds
+   views of rows already on screen elsewhere. */
+function dedupeFoods(list, view, limit, against){
+  const kept = (against || []).slice(), out = [];
+  for (const x of list){
+    if (limit != null && out.length >= limit) break;
+    const v = view(x);
+    if (kept.some(k=>sameBranded(k, v))) continue;
+    kept.push(v); out.push(x);
+  }
+  return out;
 }
 
 /* A local record dressed up to look like a USDA API result, so the portion
@@ -6261,7 +6296,7 @@ function divider(host, text){
 /* Returns {rows, ids} — the fdcIds already on screen, so the USDA layer can
    skip them rather than printing the same food twice. */
 function renderLocal(q, host){
-  const ids = new Set();
+  const ids = new Set(), views = [];
   let rows = 0;
   host.innerHTML = '';
 
@@ -6279,6 +6314,7 @@ function renderLocal(q, host){
     divider(host, 'On this device');
     found.forEach(f=>{
       ids.add(f.id);
+      views.push(dupeView(f.name, f.brand, f.kcal));
       const btn = document.createElement('button');
       btn.className = 'res';
       btn.innerHTML = '<div class="txt"><span class="nm"></span><span class="sub"></span></div>'+
@@ -6290,7 +6326,7 @@ function renderLocal(q, host){
       rows++;
     });
   }
-  return { rows, ids };
+  return { rows, ids, views };
 }
 
 /* Synchronous, no network. Safe to call on every keystroke. */
@@ -6305,6 +6341,7 @@ function paintSearch(q){
   if (wantsEstimate(q) && canEstimate()) out.insertBefore(estimateRow(q), out.firstChild);
   const local = renderLocal(q, out.querySelector('#rLocal'));
   out.__localIds = local.ids;
+  out.__localViews = local.views;
   out.__localRows = local.rows;
 
   const net = out.querySelector('#rNet');
@@ -6385,9 +6422,13 @@ async function runSearch(q, force){
       f=>[f.description, brandText(f.brandOwner, f.brandName)], q, {enough: 0,
         adjust: f=>popBonus(f.fdcId) + pickBonus(q, 'f:'+f.fdcId)})
       .map((h, n)=>[h.rec, n]));
-    const fresh = foods.filter(f=>!skip.has(f.fdcId))
+    // Same food, new package: one row, and none for a row already shown
+    // from the device.
+    const fresh = dedupeFoods(foods.filter(f=>!skip.has(f.fdcId))
       .map((f, i)=>({f, k: ranked.has(f) ? ranked.get(f) : 1e6 + i}))
-      .sort((a,b)=>a.k - b.k).map(x=>x.f);
+      .sort((a,b)=>a.k - b.k).map(x=>x.f),
+      f=>dupeView(f.description, brandText(f.brandOwner, f.brandName), kcalOf(f)),
+      null, out.__localViews);
     if (!fresh.length){
       net.innerHTML = localRows
         ? '<p class="note">The database had nothing to add to that.</p>'
