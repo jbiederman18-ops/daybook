@@ -4476,11 +4476,15 @@ function renderStrip(){
    one: something eaten as part of a combo on screen doesn't also earn its own
    tile. It needs to be eaten outside the combo for that.
      combos   -- saved meals, plus groups you keep logging together
-     frequent -- logged on the most days in the last 30. Not weighted by time
-                 of day: logging often happens all at once in the afternoon,
-                 and tiles that hold still are tiles your thumb learns.
-     recent   -- the latest things logged that aren't already up there, and
-                 aren't already in the day you're looking at.
+     frequent -- logged on the most days in the last 30, each day counting
+                 less the older it is (two-week half-life), so a habit you
+                 dropped three weeks ago gives way to this week's. Not
+                 weighted by time of day: logging often happens all at once
+                 in the afternoon, and tiles that hold still are tiles your
+                 thumb learns.
+     recent   -- the latest things logged that aren't already up there,
+                 newest first. Things already in the day you're looking at
+                 stay, ticked, since they're the most recent of all.
    ============================================================ */
 const PICK_DAYS = 30, PICK_N = 6, COMBO_MIN = 3, COMBO_MAX = 2, COMBO_SHARE = 0.6;
 let pickCache = null, pickStamp = '';
@@ -4546,8 +4550,13 @@ function homePicks(dk){
   const cands = [];
   S.combos.filter(c=>c.items && c.items.length).forEach(c=>{
     const ns = [...new Set(c.items.map(i=>normName(i.name)))];
+    const days = loggedAs(ns);
+    /* A saved meal you haven't had in a month shouldn't hold one of the two
+       combo places over a habit you have every day. One saved in the last
+       month gets the benefit of the doubt until it's been logged. */
+    if (!days && Date.now() - (+c.up || 0) > PICK_DAYS*864e5) return;
     cands.push({type:'combo', saved:c, name:c.name, items:c.items, cal:comboCal(c),
-      names:ns, days:loggedAs(ns)});
+      names:ns, days});
   });
   cands.sort((a,b)=>b.days - a.days || (b.saved.uses||0) - (a.saved.uses||0));
   const savedSets = cands.map(c=>new Set(c.names));
@@ -4646,23 +4655,29 @@ function homePicks(dk){
   /* ---- what's left once combos have taken theirs ----
      Within each day+meal, every complete combo uses up one entry of each of
      its foods. A second banana on top of the shake is still a banana. */
-  const solo = new Map();      // normName -> {days30:Set, rk, variants:Map}
+  const solo = new Map();      // normName -> {days30:Set, score, rk, variants:Map}
   meals_.forEach(g=>{
     leftAfter(g.list, sets_).forEach(x=>{
       let rec = solo.get(x.n);
-      if (!rec){ rec = {days30:new Set(), rk:'', variants:new Map()}; solo.set(x.n, rec); }
+      if (!rec){ rec = {days30:new Set(), score:0, rk:'', variants:new Map()}; solo.set(x.n, rec); }
       if (x.rk > rec.rk) rec.rk = x.rk;
       let v = rec.variants.get(x.fk);
       if (!v){ v = {key:x.fk, n:0, rk:''}; rec.variants.set(x.fk, v); }
       if (x.rk > v.rk) v.rk = x.rk;
-      if (g.day >= cut30){ rec.days30.add(g.day); v.n++; }
+      if (g.day >= cut30){
+        if (!rec.days30.has(g.day)){
+          rec.days30.add(g.day);
+          rec.score += Math.pow(0.5, Math.max(0, daysBetween(g.day, today)) / RECENT_HALFLIFE);
+        }
+        v.n++;
+      }
     });
   });
 
   /* ---- frequent ---- */
   const freq = [...solo.entries()]
     .filter(([, r])=>r.days30.size >= 2)
-    .sort((a,b)=>b[1].days30.size - a[1].days30.size || (a[1].rk < b[1].rk ? 1 : -1))
+    .sort((a,b)=>b[1].score - a[1].score || (a[1].rk < b[1].rk ? 1 : -1))
     .map(([n, r])=>({n, ref:refOf(usual(r).key), days:r.days30.size}))
     .filter(x=>x.ref)
     .slice(0, PICK_N)
@@ -4671,12 +4686,12 @@ function homePicks(dk){
 
   /* ---- recent ---- */
   const recent = [...solo.entries()]
-    .filter(([n])=>!shown.has(n) && !had.has(n))
+    .filter(([n])=>!shown.has(n))
     .sort((a,b)=>a[1].rk < b[1].rk ? 1 : -1)
     .map(([n, r])=>({n, ref:refOf(latest(r).key)}))
     .filter(x=>x.ref)
     .slice(0, PICK_N)
-    .map(x=>({type:'food', ref:x.ref, name:x.ref.name, cal:x.ref.cal, done:false}));
+    .map(x=>({type:'food', ref:x.ref, name:x.ref.name, cal:x.ref.cal, done:had.has(x.n)}));
 
   pickCache = {combos, freq, recent};
   pickStamp = stamp;
