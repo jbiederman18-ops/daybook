@@ -5401,16 +5401,11 @@ window.addEventListener('offline', ()=>toast('Offline \u2014 logging still works
 /* ---------- USDA search ---------- */
 /* Builds both routes to USDA so we can fall back between them. */
 function fdcURLs(path){
-  const direct = 'https://api.nal.usda.gov/fdc/v1/' + path;
-  const p = (S.settings.proxy || '').trim();
-  if (!p) return [['direct', direct]];
-  // Ending in "=" means the proxy takes the target as a query parameter and
-  // it must be encoded. Ending in "/" means a raw passthrough.
-  const viaProxy = p.endsWith('=') ? p + encodeURIComponent(direct) : p + direct;
-  // Try the proxy first, but fall back to the direct call — USDA sends
-  // Access-Control-Allow-Origin:* and our GETs don't trigger a preflight,
-  // so direct usually works on its own.
-  return [['proxy', viaProxy], ['direct', direct]];
+  // Direct only. USDA sends Access-Control-Allow-Origin:* and our GETs don't
+  // trigger a preflight, so the browser can call it itself. Routing through
+  // the user's Worker only added a way to fail (it kept answering 400 "Pass
+  // ?url=..."), so the proxy setting is now used for recipe pages alone.
+  return [['direct', 'https://api.nal.usda.gov/fdc/v1/' + path]];
 }
 
 /* Throws a structured error so the UI can say what actually went wrong.
@@ -7940,7 +7935,7 @@ function openSettings(advanced){
     '<div class="field"><label>Model</label><select id="model">'+
       opt('claude-haiku-4-5-20251001','Haiku 4.5 — fast and cheap',s.model)+
       opt('claude-sonnet-5','Sonnet 5 — more careful',s.model)+'</select></div>'+
-    '<div class="field"><label>CORS proxy prefix (leave blank unless USDA search fails)</label><input id="px" value="'+escapeHTML(s.proxy)+'" placeholder="https://your-worker.workers.dev/?url=" autocomplete="off"></div>'+
+    '<div class="field"><label>CORS proxy prefix (only for importing recipe pages; leave blank otherwise)</label><input id="px" value="'+escapeHTML(s.proxy)+'" placeholder="https://your-worker.workers.dev/?url=" autocomplete="off"></div>'+
     '<p class="note">The USDA search URL gets appended to whatever you put here. End the prefix with <code>=</code> and it will be URL-encoded for you; end it with <code>/</code> and it is passed through raw.</p>'+
     '<p class="note">Keys are stored only in this browser and are sent straight to USDA and Anthropic. Nothing goes anywhere else.</p>'+
 
