@@ -53,12 +53,17 @@
  * Shortcut speaks whatever comes back -- a failure should be heard, not
  * swallowed. Answers carry CORS headers so the Daybook app can read them too
  * (the Shortcut ignores them). Nothing is opened up by that: every route that
- * does anything still needs the LOG_TOKEN.
+ * writes anything still needs the LOG_TOKEN.
+ *
+ * THE CLAUDE WIDGET
+ * GET /widget?tz=America/Los_Angeles answers in JSON with today's calories and
+ * protein and the last seven days. It only reads, and takes no token, so anyone
+ * who knows the address can see those numbers.
  */
 
 const DEFAULT_MODEL = 'claude-haiku-4-5-20251001';
 // Shown on the "running" page, so you can tell which code Cloudflare is serving.
-const VERSION = '2026-12-22 check-1';
+const VERSION = '2026-12-22 widget-1';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -77,6 +82,7 @@ export default {
     // "/active/", "/Active" and "/active" all mean the same thing.
     const path = url.pathname.replace(/\/+$/, '').toLowerCase() || '/';
     if (path === '/active') return logActive(request, env, await readJSON(request));
+    if (path === '/widget' && request.method === 'GET') return widgetData(env, url.searchParams.get('tz'));
     if (request.method !== 'POST') {
       return say('Daybook Siri logger is running (version ' + VERSION + '). ' +
         (path === '/' ? 'The Shortcut sends a POST.' : 'There’s nothing at ' + url.pathname + ' — check the address.'));
@@ -415,4 +421,111 @@ export function dayBefore(date) {
   const t = new Date(date + 'T12:00:00Z');
   t.setUTCDate(t.getUTCDate() - 1);
   return t.toISOString().slice(0, 10);
+}
+
+/* ---------- the Claude widget's numbers ----------
+   Read only. The base and protein target come from /summary, which the app
+   writes on every push; the food, movement and workouts are read from the log
+   itself, so something logged by Siri shows before the app is next opened.
+   The target arithmetic mirrors expected() and typical() in index.html. */
+function json(body, status) {
+  return new Response(JSON.stringify(body), {
+    status: status || 200,
+    headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+  });
+}
+
+async function widgetData(env, tz) {
+  if (!env.FIREBASE_URL || !hasFirebaseAccess(env)) return json({ error: 'The worker is missing its Firebase settings.' }, 500);
+  let clock;
+  try {
+    clock = new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  } catch (e) { return json({ error: 'Unknown time zone.' }, 400); }
+  const at = ms => {
+    const p = Object.fromEntries(clock.formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+    return { day: p.year + '-' + p.month + '-' + p.day, hour: Number(p.hour) + Number(p.minute) / 60 };
+  };
+  const get = async path => {
+    const r = await fbFetch(env, path);
+    if (!r.ok) throw new Error('Firebase said ' + r.status);
+    return (await r.json()) || {};
+  };
+  const now = Date.now(), since = now - 21 * 86400000;
+  let summary, profile, days, moves, entries;
+  try {
+    [summary, profile, days, moves, entries] = await Promise.all([
+      get('/summary.json'), get('/profile.json'), get('/days.json'), get('/moves.json'),
+      get('/entries.json?orderBy=%22updated%22&startAt=' + since),
+    ]);
+  } catch (e) { return json({ error: e.message }, 502); }
+  const base = Number(summary.base);
+  if (!(base > 0)) return json({ error: 'No summary yet. Open Daybook once so it can sync.' }, 503);
+
+  const food = {};                       // date -> { cal, protein }
+  for (const e of Object.values(entries)) {
+    if (!e || Number(e.deleted)) continue;
+    const k = e.date || at(Number(e.updated) || now).day;
+    const f = food[k] || (food[k] = { cal: 0, protein: 0 });
+    f.cal += Number(e.cal) || 0;
+    f.protein += Number(e.p) || 0;
+  }
+  const workouts = {};
+  for (const m of Object.values(moves)) {
+    if (m && !Number(m.deleted) && m.date) workouts[m.date] = (workouts[m.date] || 0) + (Number(m.cal) || 0);
+  }
+
+  const today = at(now).day;
+  const pct = Number(profile.movedPct) > 0 && Number(profile.movedPct) <= 100 ? Number(profile.movedPct) : 100;
+  const share = k => {
+    const d = days[k] || {}, up = Number(d.updated) || 0;
+    if (!up || !(Number(d.active) > 0)) return 0;
+    const read = at(up);
+    if (read.day !== k) return read.day > k ? 1 : 0;
+    return Math.max(0, Math.min(1, (read.hour - 7) / 15));
+  };
+  const typical = key => {
+    let raw = 0;
+    if (profile.typicalMode === 'manual') raw = Math.max(0, Math.round(Number(profile.typicalActive) || 0));
+    else if (profile.typicalMode !== 'off') {
+      const all = [], full = [];
+      for (let i = 1, k = key; i <= 14; i++) {
+        k = dayBefore(k);
+        const v = Number((days[k] || {}).active) || 0;
+        if (v <= 0) continue;
+        all.push(v);
+        if (share(k) >= 0.85) full.push(v);
+      }
+      const vals = full.length >= 3 ? full : all;
+      if (vals.length >= 3) raw = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+    }
+    return Math.round(raw * pct / 100);
+  };
+  const target = k => {
+    const w = workouts[k] || 0;
+    const counted = Math.round((Number((days[k] || {}).active) || 0) * pct / 100) + w;
+    const usual = typical(k);
+    let expected = counted;
+    if (usual) expected = profile.quietDays === 'floor'
+      ? Math.max(counted, usual)
+      : Math.round(counted - w + usual * (1 - share(k))) + w;
+    return Math.round(base + expected);
+  };
+
+  const keys = [today];
+  while (keys.length < 7) keys.unshift(dayBefore(keys[0]));
+  const week = keys.map(k => ({ day: k, eaten: Math.round((food[k] || {}).cal || 0), target: target(k) }));
+  const t = week[6];
+  const next = new Date(today + 'T12:00:00Z');
+  next.setUTCDate(next.getUTCDate() + 1);
+
+  return json({
+    day: today,
+    eaten: t.eaten,
+    target: t.target,
+    left: t.target - t.eaten,
+    protein: Math.round((food[today] || {}).protein || 0),
+    proteinTarget: Math.round(Number(summary.proteinTarget) || 0),
+    tomorrow: Math.round(base + typical(next.toISOString().slice(0, 10))),
+    week,
+  });
 }
