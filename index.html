@@ -3093,6 +3093,7 @@ function currentMeal(){ return MEALS.find(m=>m.id === guessMeal()) || MEALS[3]; 
 function dayWord(){ return viewDate === todayKey() ? 'today' : prettyDate(viewDate); }
 function addLabel(){ return T('addTo', dayWord()); }
 
+function blankInstall(){ return !S.settings.usdaKey && !S.settings.anthropicKey && !Object.keys(S.days).length; }
 function readURL(){
   const q = new URLSearchParams(location.search);
   const a = q.get('active') ?? q.get('activeEnergy') ?? q.get('ae');
@@ -3112,13 +3113,17 @@ function readURL(){
   /* Clear the query before anything async starts. A reload, a restored tab or
      iOS waking the page would otherwise replay the same sentence into the log,
      and a duplicate you didn't type is worse than a log you have to redo. */
-  if (hit || spoken) history.replaceState({}, '', location.pathname);
+  // ?add=1, from the Claude widget's button: open straight on the add sheet.
+  const add = q.has('add');
+  if (hit || spoken || add) history.replaceState({}, '', location.pathname);
   if (hit) save();
   /* Voice logging lives in the daybook-siri worker now. A leftover ?log=
      link opens here, usually in Safari rather than the installed app, so it
      no longer logs unseen: the text goes into the bar as an estimate you
      look at before adding. */
   if (spoken) setTimeout(()=>{ openLog(); goEstimate(spoken); }, 300);
+  // A blank copy (Safari keeps its own) is offered the setup code instead.
+  else if (add && !blankInstall()) setTimeout(openLog, 300);
 }
 
 /* ============================================================
@@ -8834,7 +8839,7 @@ function updateReady(){
     });
     navigator.serviceWorker.register('sw.js').catch(()=>{});
   }
-  if (!S.settings.usdaKey && !S.settings.anthropicKey && !Object.keys(S.days).length){
+  if (blankInstall()){
     /* A blank install is nearly always a reinstall: offer the code first. */
     setTimeout(()=>openSetupPaste(true), 500);
   }
