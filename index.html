@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Daybook</title>
-<meta name="theme-color" content="#13161F">
+<meta name="theme-color" content="#0F2740">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Daybook">
@@ -1499,6 +1499,111 @@ body.locked .toast{bottom:calc(26px + var(--kb,0px) + env(safe-area-inset-bottom
   :root[data-tiles][data-flat][data-theme="ring"][data-mode] .htile .remain .big,:root[data-tiles][data-flat][data-theme="ring"][data-mode] .htile .remain .big.long{font-size:48px}
 }
 @media (prefers-reduced-motion:reduce){.ladbod,.lad.hop .ladbod,.ladrays{animation:none}}
+/* ============================================================
+   The world, all the way down
+   The sky used to stop at the macros and leave the rest of the app on flat
+   navy. Now it meets the sea: water at night, sand by day. The log is a
+   marble tablet cut like the lad's plinth, the week is a temple with a lad
+   on each column, and every sheet carries the same sky with him on its edge.
+   Marble is marble day and night, so those two cards pin their own colours.
+   ============================================================ */
+:root[data-tiles][data-flat][data-theme="ring"][data-mode][data-mode="night"]{
+  --ground:#143F61; --flat-page:#143F61; --sheet:#143F61; --tile:#1C5077; --cb-quiet:#0C2A44;
+  --ink-dim:#C3D5E4; --ink-faint:#AFC5D8; --over:#FF95A1; --hair:rgba(180,224,244,.18);
+  --surf:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='20' viewBox='0 0 44 20'%3E%3Cpath d='M0 17C10 17 17 13 20 7C22 2 31 1 34 6C36 10 32 14 28 12C31 17 38 17 44 17V20H0Z' fill='%23143F61'/%3E%3Cpath d='M0 17C10 17 17 13 20 7C22 2 31 1 34 6C36 10 32 14 28 12C31 17 38 17 44 17' fill='none' stroke='%230F2740' stroke-width='5.5' stroke-linecap='round'/%3E%3Cpath d='M0 17C10 17 17 13 20 7C22 2 31 1 34 6C36 10 32 14 28 12C31 17 38 17 44 17V20H0Z' fill='%23143F61'/%3E%3Cpath d='M0 17C10 17 17 13 20 7C22 2 31 1 34 6C36 10 32 14 28 12C31 17 38 17 44 17' fill='none' stroke='%23FFF8EA' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E"); --ripple:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='120' viewBox='0 0 180 120'%3E%3Cg fill='none' stroke='%238CD0EC' stroke-opacity='.13' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M14 26q8-9 16 0t16 0t16 0'/%3E%3Cpath d='M108 82q8-9 16 0t16 0'/%3E%3Cpath d='M36 100q8-9 16 0'/%3E%3Cpath d='M132 20q8-9 16 0'/%3E%3C/g%3E%3C/svg%3E");
+}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode][data-mode="day"]{ --surf:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='20' viewBox='0 0 44 20'%3E%3Cpath d='M0 17C10 17 17 13 20 7C22 2 31 1 34 6C36 10 32 14 28 12C31 17 38 17 44 17V20H0Z' fill='%23FBF6EA'/%3E%3Cpath d='M0 17C10 17 17 13 20 7C22 2 31 1 34 6C36 10 32 14 28 12C31 17 38 17 44 17' fill='none' stroke='%230F2740' stroke-width='5.5' stroke-linecap='round'/%3E%3Cpath d='M0 17C10 17 17 13 20 7C22 2 31 1 34 6C36 10 32 14 28 12C31 17 38 17 44 17V20H0Z' fill='%23FBF6EA'/%3E%3Cpath d='M0 17C10 17 17 13 20 7C22 2 31 1 34 6C36 10 32 14 28 12C31 17 38 17 44 17' fill='none' stroke='%23FFF8EA' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E"); --ripple:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='120' viewBox='0 0 180 120'%3E%3Cg fill='none' stroke='%23B08A3C' stroke-opacity='.16' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M14 26q8-9 16 0t16 0t16 0'/%3E%3Cpath d='M108 82q8-9 16 0t16 0'/%3E%3Cpath d='M36 100q8-9 16 0'/%3E%3Cpath d='M132 20q8-9 16 0'/%3E%3C/g%3E%3C/svg%3E"); --hair:rgba(15,39,64,.14) }
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] body{background:var(--ground) var(--ripple) 0 0/180px 120px}
+
+/* ---- where the sky meets the sea ---- */
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] header{position:relative;margin-bottom:12px}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] header::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:20px;background:var(--surf) 50% 0/44px 20px repeat-x;pointer-events:none}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .hstrip{padding-bottom:40px}
+
+/* ---- marble: the log and the week ---- */
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .meal.log,:root[data-tiles][data-flat][data-theme="ring"][data-mode] .trend.tile{
+  --tile:#F4EBD8; --ink:#0F2740; --ink-dim:#44566A; --ink-faint:#56667A; --hair:rgba(15,39,64,.16);
+  --fill:rgba(15,39,64,.06); --fill-2:rgba(15,39,64,.1); --over:#B81C36; --accent:#1D5C8A; --accent-ink:#174B72;
+  --m-prot:#8CD0EC; --m-carb:#FFD66B; --m-fat:#FF9F86; --cb-slab:#FFF8EA;
+  color:var(--ink);margin:26px 9px 0 4px;padding:0 13px 8px;border:2.5px solid #0F2740;border-top:0;border-radius:0 0 8px 8px;
+  box-shadow:5px 5px 0 var(--cb-quiet);
+}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .meal.log .meal-head,:root[data-tiles][data-flat][data-theme="ring"][data-mode] .trend h2{
+  position:relative;margin:0 -21px 6px;padding:0 14px;min-height:50px;box-sizing:border-box;
+  background:var(--cb-slab);border:2.5px solid #0F2740;border-radius:5px;box-shadow:5px 5px 0 var(--cb-quiet);
+}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .trend h2{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .trend h2 small{float:none;line-height:1.2}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .meal.log .meal-head+.lgroup{border-top:0}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .meal.log .savemeal{background:#F5B82E;color:#0F2740;border-radius:9px;box-shadow:2px 2px 0 #0F2740;padding:6px 11px}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .meal.log .savemeal:active{transform:translate(2px,2px);box-shadow:0 0 0 #0F2740}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .meal-total{font-family:var(--cb-disp);font-weight:400;font-size:18px}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .lgic{border:2px solid #0F2740;box-shadow:none}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] #meals .entry .eface::before{box-shadow:0 0 0 2px #0F2740;left:4px;width:30px;height:22px;border-radius:7px}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .mvref:not(:disabled){border-radius:9px}
+
+/* ---- the week: a temple ---- */
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .trend.tile{margin-top:78px}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .trend h2::before{content:'';position:absolute;left:4px;right:4px;bottom:100%;height:50px;margin-bottom:-1px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='40' viewBox='0 0 100 40' preserveAspectRatio='none'%3E%3Cpath d='M1 39L50 2L99 39Z' fill='%23FFF8EA' stroke='%230F2740' stroke-width='2.5' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M14 35L50 9L86 35Z' fill='%235FA9CF' stroke='%230F2740' stroke-width='2' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .trend h2::after{content:'';position:absolute;left:50%;bottom:100%;width:26px;height:26px;margin:0 0 7px -13px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Ccircle cx='13' cy='13' r='10.5' fill='%23F5B82E' stroke='%230F2740' stroke-width='2.5'/%3E%3Cpath d='M8 14.5q5 5 10 0M9.5 10.5v.1M16.5 10.5v.1' fill='none' stroke='%230F2740' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") 0 0/26px 26px no-repeat}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .bars{height:190px;padding-bottom:30px}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .bars::after{content:'';position:absolute;left:-4px;right:-4px;bottom:22px;height:8px;box-sizing:border-box;background:var(--cb-slab);border:2px solid #0F2740;border-radius:2px}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .tlab{bottom:-28px;color:var(--ink-dim)}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .bars .tbar:not(.none){position:relative;width:64%;border:2px solid #0F2740;border-bottom:0;border-radius:0}
+/* fluting, then the capital he stands on */
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .bars .tbar:not(.none)::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 5px,rgba(15,39,64,.13) 5px 7px)}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .bars .tbar:not(.none)::before{content:'';position:absolute;left:-6px;right:-6px;top:-8px;height:8px;box-sizing:border-box;background:var(--cb-slab);border:2px solid #0F2740;border-radius:2px;z-index:1}
+.wklad{margin-bottom:5px}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .mvbar{border:2px solid #0F2740;box-sizing:border-box;min-height:5px;border-radius:3px}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .tsum{border-top:1px solid var(--hair);margin-top:9px;padding-top:9px}
+
+/* ---- the shore at the bottom of the page ---- */
+.shore{display:none}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .shore{display:block;margin:34px -16px 0}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .shore svg{display:block;width:100%;height:auto;max-width:400px;margin:0 auto}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .shore i{display:block;height:11px;margin-top:-1px;background:var(--meander)}
+
+/* ---- sheets: his sky, and him on the edge of it ---- */
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .sheet{border-radius:18px 18px 0 0;overflow:hidden;background:linear-gradient(#0F2740 40px,var(--sheet) 40px)}
+/* Rows used to show again in the gap under a pinned Save button. */
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .stickysave{box-shadow:0 60px 0 var(--sheet)}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .sheet:not(.open){box-shadow:none}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .grip{border-radius:3px}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .sheet-head{min-height:66px;padding:0 18px;gap:10px;background:linear-gradient(180deg,#0F2740 0,#174B72 60%,#226A97 100%)}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .sheet-head h2{flex:1;min-width:0;line-height:1.15}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .sheet-head .iconbtn{flex:none;border-radius:50%;background:rgba(15,39,64,.45)}
+.shlad{display:none}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .shlad{display:block;flex:none;align-self:flex-end;width:50px;height:66px;margin:0 2px -1px 0}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .divider h3{text-transform:none;font-size:18px}
+/* The first heading sits right under the header's meander; one is enough. */
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .sheet-head+.divider{padding-top:0}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .sheet-head+.divider::before{display:none}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .sheet-head+.divider h3{margin-bottom:12px}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .res .kc,:root[data-tiles][data-flat][data-theme="ring"][data-mode] .estrow .kc,:root[data-tiles][data-flat][data-theme="ring"][data-mode] .pick .kc,:root[data-tiles][data-flat][data-theme="ring"][data-mode] .wkrow .kc{font-family:var(--cb-disp);font-weight:400;font-size:17px}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .res .kc small,:root[data-tiles][data-flat][data-theme="ring"][data-mode] .res .kc span{font-family:var(--body-font)}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .res.estrow .kc{font-size:15px;color:var(--accent-ink)}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .estrow .kc{width:auto;min-width:44px}
+/* Round means "log something", here as on the bar. */
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .sheet .qadd{width:38px;height:38px;border-radius:50%;color:#0F2740;background:var(--mk,#BFD8A8);box-shadow:3px 3px 0 var(--mks,#55763A)}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .rrow[data-mac="p"]{--mk:#8CD0EC;--mks:#1F6A94}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .rrow[data-mac="c"]{--mk:#FFD66B;--mks:#C07F14}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .rrow[data-mac="f"]{--mk:#FF9F86;--mks:#B8442B}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .rrow{padding-right:3px}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .sheet .qadd.done{background:#BFD8A8;box-shadow:3px 3px 0 #55763A}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .sheet-head .tally{background:#F5B82E;color:#0F2740}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .inlinep,:root[data-tiles][data-flat][data-theme="ring"][data-mode] .estcard{border-radius:12px;box-shadow:4px 4px 0 var(--cb-quiet)}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .pick input{-webkit-appearance:none;appearance:none;width:24px;height:24px;border:2px solid var(--ink-faint);border-radius:7px;background:var(--tile);box-shadow:none}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .pick input:checked{border-color:#0F2740;background:#F5B82E url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M4.5 10.5l3.8 3.8L15.5 6' fill='none' stroke='%230F2740' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 50%/20px 20px no-repeat}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .adv>summary{min-height:52px;border:0;border-radius:12px;background:var(--tile);box-shadow:4px 4px 0 var(--cb-quiet);font-family:var(--cb-disp);font-weight:400;font-size:17px}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .adv>summary::after{color:var(--accent-ink)}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .note code{background:var(--tile);border:0}
+
+/* ---- nothing here yet: a hungry wee lad ---- */
+.hungry{display:none}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .hungry{display:block;width:74px;height:78px;margin:0 auto 8px}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .log .empty{text-align:center;padding:16px 8px 14px;margin:0}
+
+@media (max-width:360px){:root[data-tiles][data-flat][data-theme="ring"][data-mode] .shlad{width:42px;height:56px}}
 </style>
 </head>
 <body>
@@ -1553,6 +1658,7 @@ body.locked .toast{bottom:calc(26px + var(--kb,0px) + env(safe-area-inset-bottom
     <div class="tsum" id="mavg"></div>
     <div class="tsum" id="mvavg"></div>
   </section>
+  <div class="shore" aria-hidden="true"><svg viewBox="0 0 400 102"><path d="M28,10H58V96H28Z" fill="#F4EBD8" stroke="#0F2740" stroke-width="3" stroke-linejoin="round"/><path d="M35.5,27V88M43.0,27V88M50.5,27V88" stroke="#CDBE9C" stroke-width="2.4" stroke-linecap="round"/><rect x="23" y="90" width="40" height="9" rx="2" fill="#FFF8EA" stroke="#0F2740" stroke-width="3"/><rect x="21" y="2" width="44" height="9" rx="2" fill="#FFF8EA" stroke="#0F2740" stroke-width="3"/><path d="M72,55L79.5,48L87.0,57L95.4,50L102,59V96H72Z" fill="#F4EBD8" stroke="#0F2740" stroke-width="3" stroke-linejoin="round"/><path d="M79.5,65V88M87.0,65V88M94.5,65V88" stroke="#CDBE9C" stroke-width="2.4" stroke-linecap="round"/><rect x="67" y="90" width="40" height="9" rx="2" fill="#FFF8EA" stroke="#0F2740" stroke-width="3"/><g transform="rotate(-12 128 86)"><rect x="104" y="76" width="44" height="22" rx="3" fill="#F4EBD8" stroke="#0F2740" stroke-width="3"/><ellipse cx="148" cy="87" rx="6" ry="11" fill="#FFF8EA" stroke="#0F2740" stroke-width="3"/><path d="M110,83H136M110,91H136" stroke="#CDBE9C" stroke-width="2.4" stroke-linecap="round"/></g><g stroke="#0F2740" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M192,52C176,48 174,66 184,70M212,52C228,48 230,66 220,70" fill="none"/><path d="M195,44H209L207,56C222,62 224,80 208,98H196C180,80 182,62 197,56Z" fill="#D9633B"/><rect x="191" y="39" width="22" height="7" rx="2" fill="#D9633B"/></g><path d="M186,71H218M187,79H217" stroke="#F5B82E" stroke-width="3"/><path d="M262,97C262,80 270,66 284,56" fill="none" stroke="#0F2740" stroke-width="3" stroke-linecap="round"/><ellipse cx="253" cy="84" rx="9" ry="4.4" transform="rotate(28 253 84)" fill="#9CB86A" stroke="#0F2740" stroke-width="2.4"/><ellipse cx="272" cy="84" rx="9" ry="4.4" transform="rotate(-24 272 84)" fill="#9CB86A" stroke="#0F2740" stroke-width="2.4"/><ellipse cx="257" cy="70" rx="9" ry="4.4" transform="rotate(38 257 70)" fill="#9CB86A" stroke="#0F2740" stroke-width="2.4"/><ellipse cx="279" cy="71" rx="9" ry="4.4" transform="rotate(-10 279 71)" fill="#9CB86A" stroke="#0F2740" stroke-width="2.4"/><ellipse cx="272" cy="57" rx="9" ry="4.4" transform="rotate(60 272 57)" fill="#9CB86A" stroke="#0F2740" stroke-width="2.4"/><ellipse cx="291" cy="51" rx="9" ry="4.4" transform="rotate(-34 291 51)" fill="#9CB86A" stroke="#0F2740" stroke-width="2.4"/><path d="M338,35L345.5,28L353.0,37L361.4,30L368,39V96H338Z" fill="#F4EBD8" stroke="#0F2740" stroke-width="3" stroke-linejoin="round"/><path d="M345.5,45V88M353.0,45V88M360.5,45V88" stroke="#CDBE9C" stroke-width="2.4" stroke-linecap="round"/><rect x="333" y="90" width="40" height="9" rx="2" fill="#FFF8EA" stroke="#0F2740" stroke-width="3"/></svg><i></i></div>
 </div>
 
 <div class="dock" id="dock">
@@ -3266,6 +3372,9 @@ function ladSVG(d, mini){
     (k > 0.3 ? head + arm : arm + head);
 }
 
+/* For anywhere with nothing in it yet. */
+const hungryLad = ()=>'<svg class="hungry" viewBox="-54 208 108 114" aria-hidden="true">'+ladSVG({g:0, k:0, b:0})+'</svg>';
+
 /* The hero's copy of him, on his plinth with the sun coming up behind. It
    grows from what was last on screen, and waits for an open sheet to close so
    you see it happen. */
@@ -3601,6 +3710,13 @@ const SWIPE_W = 88;
 function closeSwipes(except){
   document.querySelectorAll('#meals .entry.swiped').forEach(r=>{ if (r !== except) r.classList.remove('swiped'); });
 }
+/* Which macro carries most of a food's calories: rows are tabbed in its colour. */
+function topMac(e){
+  if (!hasMac(e)) return '';
+  const k = {p:4*(macVal(e.p)||0), c:4*(macVal(e.c)||0), f:9*(macVal(e.f)||0)};
+  const top = Object.keys(k).reduce((a,b)=>k[b] > k[a] ? b : a);
+  return k[top] > 0 ? top : '';
+}
 function logRow(e, meal){
   const row = document.createElement('div');
   row.className = 'entry';
@@ -3610,12 +3726,8 @@ function logRow(e, meal){
     '<span class="kc">'+(+e.cal||0).toLocaleString()+'</span></div>';
   row.querySelector('.nm').textContent = e.name;
   row.querySelector('.sub').textContent = [e.brand, e.portion, macShort(e)].filter(Boolean).join(' · ');
-  /* Which macro carries most of its calories: the tracklist tabs it that colour. */
-  if (hasMac(e)){
-    const k = {p:4*(macVal(e.p)||0), c:4*(macVal(e.c)||0), f:9*(macVal(e.f)||0)};
-    const top = Object.keys(k).reduce((a,b)=>k[b] > k[a] ? b : a);
-    if (k[top] > 0) row.dataset.mac = top;
-  }
+  const top = topMac(e);
+  if (top) row.dataset.mac = top;
   const face = row.querySelector('.eface');
   row.querySelector('.swipe-del').onclick = ev=>{ ev.stopPropagation(); removeEntry(meal, e); };
   /* Pointer events, so it works with a finger and a mouse alike. Only a
@@ -3674,7 +3786,7 @@ function renderLog(){
   if (!list.length){
     const p = document.createElement('p');
     p.className = 'empty note';
-    p.textContent = 'Nothing logged yet. The bar at the bottom takes a search, a description, a link or a photo.';
+    p.innerHTML = hungryLad()+'Nothing logged yet. The bar at the bottom takes a search, a description, a link or a photo.';
     sec.appendChild(p);
   }
 
@@ -3901,12 +4013,12 @@ function renderTrend(){
   const base = dayBase(viewDate);
   const tgts = keys.map(k=>target(k));
   /* Headroom above the tallest column for the lad standing on it. */
-  const peak = Math.max(...vals, ...tgts, 1) * 1.55;
+  const peak = Math.max(...vals, ...tgts, 1) * 1.72;
 
-  const ZONE = 152; // bar area height in px (.bars 174px minus 22px label row)
+  const ZONE = 160, FLOOR = 30; // .bars is 190px: 160 of columns over 30 of steps and labels
   const line = document.createElement('div');
   line.className = 'tline';
-  line.style.bottom = (22 + Math.min(ZONE, base/peak*ZONE)) + 'px';
+  line.style.bottom = (FLOOR + Math.min(ZONE, base/peak*ZONE)) + 'px';
   if (head) head.innerHTML = escapeHTML(T('trend'))+' <small>base '+base.toLocaleString()+'</small>';
   line.title = 'Base';
   host.appendChild(line);
@@ -5470,8 +5582,10 @@ document.getElementById('scrim').onclick = ()=>closeSheet();
   sb.addEventListener('scroll', ()=>sh.classList.toggle('scrolled', sb.scrollTop > 2), {passive:true});
 })();
 
+/* The lad as he stands right now, on the edge of every sheet's header. */
 function sheetHead(title){
   return '<div class="sheet-head"><h2>'+title+'</h2>'+
+    '<svg class="shlad" viewBox="-120 0 240 318" aria-hidden="true">'+ladSVG(ladDials(eaten(viewDate), target(viewDate)), true)+'</svg>'+
     '<button class="iconbtn" onclick="closeSheet(true)" aria-label="Close">'+
     '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
 }
@@ -5522,6 +5636,9 @@ function tallyHTML(){
 }
 function paintTally(){
   const h = document.querySelector('#sheetBody .sheet-head h2');
+  // He grows up there with every + tap.
+  const lad = document.querySelector('#sheetBody .shlad');
+  if (lad) lad.innerHTML = ladSVG(ladDials(eaten(viewDate), target(viewDate)), true);
   if (!h || !sheetState || !sheetState.meal) return;
   const old = h.querySelector('.tally');
   if (old) old.remove();
@@ -5533,7 +5650,7 @@ function tabMeals(){
   // One list: a saved meal isn't breakfast or lunch any more, it's just yours.
   const mine = S.combos, others = [];
   if (!S.combos.length){
-    body().innerHTML = '<div class="empty">'+escapeHTML(T('noMeals'))+'<br>Log a meal you eat often, then tap <b>'+escapeHTML(T('saveMeal'))+'</b> above the log.</div>';
+    body().innerHTML = '<div class="empty">'+hungryLad()+escapeHTML(T('noMeals'))+'<br>Log a meal you eat often, then tap <b>'+escapeHTML(T('saveMeal'))+'</b> above the log.</div>';
     return;
   }
   body().innerHTML = '';
@@ -6268,6 +6385,8 @@ function recentRow(r){
   const row = document.createElement('div');
   row.className = 'res rrow';
   row.dataset.key = r.key || foodKey(r);
+  const top = topMac(r);
+  if (top) row.dataset.mac = top;
   row.innerHTML =
     '<button class="rpick" aria-expanded="false"><div class="txt"><span class="nm"></span><span class="sub"></span></div>'+
     '<span class="kc">'+r.cal.toLocaleString()+'</span></button>'+
@@ -6523,7 +6642,7 @@ function showRecents(out, expanded){
     list.push({...s, key:k, n:s.uses||1, last:null});
   });
   if (!list.length){
-    out.innerHTML = '<div class="empty">'+escapeHTML(T('recentEmpty'))+'<br><br>'+
+    out.innerHTML = '<div class="empty">'+hungryLad()+escapeHTML(T('recentEmpty'))+'<br><br>'+
       escapeHTML(searchHint())+'</div>';
     return;
   }
