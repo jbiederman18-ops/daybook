@@ -2450,6 +2450,7 @@ async function doPush(full, keep){
       proteinTarget: proteinTarget(),
       sugar: Math.round(dayMacros(k).s),
       sugarCap: sugarCap(),
+      picks: widgetPicks(),
       updated: new Date().toISOString()
     }
   };
@@ -2500,6 +2501,7 @@ async function doPush(full, keep){
   }
   pushOwed = !landed;
   if (landed){
+    S.sync.picks = picksSig(payload.summary.picks);
     S.sync.lastPush = at;
     S.sync.at = at;
     S.sync.err = '';
@@ -2857,6 +2859,9 @@ async function pullSync(){
   S.sync.err = '';
   persist();
   render();
+  /* What came in, or just a new day, can change what he's fed most. The
+     widget only knows what was last pushed, so send the new list along. */
+  if (S.sync.picks !== picksSig(widgetPicks())) pushSync();
   return true;
 }
 
@@ -9898,6 +9903,118 @@ function foodKind(name){
   return kind;
 }
 const foodArt = name => FOOD_ART[foodKind(name)];
+
+/* ---- the plates on the Claude widget ----
+   The foods logged on the most days in the last 30, newer days counting more,
+   each at its usual portion. Unlike the home screen's plates, a food that's
+   part of a combo still counts: this is simply what he eats most. They ride
+   along in the summary on every push, drawing included, and the worker hands
+   them to the widget and logs from them. The widget has no room for names, so
+   a second food with the same drawing gives way to the next one, and so does
+   anything with no calories to feed him. */
+const WIDGET_PICKS = 4;
+function widgetPicks(){
+  try {
+    recentFoods(currentMeal().id, 1);                    // refreshes recentCache
+    const refs = new Map((recentCache || []).map(r=>[r.key, r]));
+    const today = todayKey(), cut = shiftKey(today, -(PICK_DAYS - 1)), names = new Map();
+    Object.keys(S.days).sort().forEach(k=>{
+      if (k < cut || k > today) return;
+      MEALS.forEach(m=>((S.days[k].meals || {})[m.id] || []).forEach(e=>{
+        if (!e || !e.name || !(+e.cal > 0)) return;
+        const n = normName(e.name), fk = foodKey(e);
+        let r = names.get(n);
+        if (!r){ r = {days:new Set(), score:0, last:'', variants:new Map()}; names.set(n, r); }
+        if (!r.days.has(k)){ r.days.add(k); r.score += Math.pow(0.5, daysBetween(k, today) / RECENT_HALFLIFE); }
+        r.last = k;
+        const v = r.variants.get(fk) || {key:fk, n:0};
+        v.n++; v.last = k;
+        r.variants.set(fk, v);
+      }));
+    });
+    const drawn = new Set(), out = [];
+    [...names.entries()].filter(([, r])=>r.days.size >= 2)
+      .sort((a, b)=>b[1].score - a[1].score || (a[1].last < b[1].last ? 1 : a[1].last > b[1].last ? -1 : a[0] < b[0] ? -1 : 1))
+      .forEach(([, r])=>{
+        if (out.length >= WIDGET_PICKS) return;
+        const v = [...r.variants.values()].sort((a, b)=>b.n - a.n || (a.last < b.last ? 1 : -1))[0];
+        const f = refs.get(v.key), kind = f && foodKind(f.name);
+        if (!f || drawn.has(kind)) return;
+        drawn.add(kind);
+        out.push({k:shortHash(f.key), name:f.name, cal:f.cal, portion:f.portion, src:f.src,
+          ...(f.g > 0 ? {g:f.g} : {}), ...brandOf(f), ...macCopy(f), art:artLayers(FOOD_ART[kind])});
+      });
+    return out;
+  } catch(e){ return []; }      // never worth losing a push over
+}
+const picksSig = list => list.map(p=>p.k+shortHash(JSON.stringify(p))).join(' ');
+function shortHash(s){
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}
+/* A drawing as the widget can paint it, which has no SVG: a list of
+   {d, f: fill, s: stroke, w: stroke width}, every d in absolute M L Q C Z. */
+const artDone = new Map();
+function artLayers(svg){
+  if (artDone.has(svg)) return artDone.get(svg);
+  const num = n => String(Math.round(n * 10) / 10), out = [];
+  const paint = c => {
+    const m = /^rgba\(([\d.]+),([\d.]+),([\d.]+),([\d.]+)\)$/.exec(String(c || '').replace(/\s/g, ''));
+    return m ? '#'+[m[1], m[2], m[3], m[4]*255].map(v=>Math.round(v).toString(16).padStart(2, '0')).join('') : !c || c === 'none' ? '' : c;
+  };
+  const walk = (el, m) => {
+    if (el.tagName === 'g'){
+      const t = {}; (el.getAttribute('transform') || '').replace(/(\w+)\(([^)]*)\)/g, (_, k, v)=>{ t[k] = v.trim().split(/[\s,]+/).map(Number); });
+      const [x, y] = t.translate || [0, 0], r = (t.rotate ? t.rotate[0] : 0) * Math.PI/180, z = t.scale ? t.scale[0] : 1;
+      const a = Math.cos(r)*z, b = Math.sin(r)*z;
+      const n = [m[0]*a + m[2]*b, m[1]*a + m[3]*b, m[2]*a - m[0]*b, m[3]*a - m[1]*b, m[0]*x + m[2]*y + m[4], m[1]*x + m[3]*y + m[5]];
+      [...el.children].forEach(c=>walk(c, n));
+      return;
+    }
+    const at = el.tagName === 'ellipse' ? ovalSteps(...['cx','cy','rx','ry'].map(k=>+el.getAttribute(k) || 0)) : pathSteps(el.getAttribute('d') || '');
+    const d = at.map(([c, ...p])=>c + p.map((_, i)=>i % 2 ? '' : num(m[0]*p[i] + m[2]*p[i+1] + m[4])+','+num(m[1]*p[i] + m[3]*p[i+1] + m[5])).filter(Boolean).join(' ')).join('');
+    const f = el.hasAttribute('fill') ? paint(el.getAttribute('fill')) : '#000000', s = paint(el.getAttribute('stroke'));
+    const w = s ? Math.round((+el.getAttribute('stroke-width') || 1) * Math.hypot(m[0], m[1]) * 10) / 10 : 0;
+    const was = out[out.length - 1], dot = el.tagName === 'ellipse' && !s;
+    /* Sprinkles and seeds of one colour go down as one shape. */
+    if (was && was.dot && dot && was.f === f && was.n < 30){ was.d += d; was.n++; }
+    else out.push({d, f, s, w, dot, n:1});
+  };
+  [...new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">'+svg+'</svg>', 'image/svg+xml').documentElement.children].forEach(c=>walk(c, [1, 0, 0, 1, 0, 0]));
+  const res = out.map(({d, f, s, w})=>({d, ...(f ? {f} : {}), ...(s ? {s, w} : {})}));
+  artDone.set(svg, res);
+  return res;
+}
+function ovalSteps(x, y, rx, ry){
+  const a = rx*0.5523, b = ry*0.5523;
+  return [['M', x+rx, y], ['C', x+rx, y+b, x+a, y+ry, x, y+ry], ['C', x-a, y+ry, x-rx, y+b, x-rx, y],
+    ['C', x-rx, y-b, x-a, y-ry, x, y-ry], ['C', x+a, y-ry, x+rx, y-b, x+rx, y], ['Z']];
+}
+function pathSteps(d){
+  const out = [], size = {M:2, L:2, H:1, V:1, Q:4, T:2, C:6, S:4, Z:0};
+  let x = 0, y = 0, sx = 0, sy = 0, qx = 0, qy = 0, last = '';
+  (d.match(/[a-z][^a-z]*/gi) || []).forEach(part=>{
+    let c = part[0].toUpperCase();
+    const rel = part[0] !== c, v = (part.slice(1).match(/-?(?:\d+\.?\d*|\.\d+)/g) || []).map(Number);
+    if (size[c] === undefined) throw new Error('No '+c+' in food drawings');
+    let i = 0;
+    do {
+      const a = v.slice(i, i + size[c]).map((n, j)=>rel ? n + (c === 'V' || (c !== 'H' && j % 2) ? y : x) : n);
+      i += size[c];
+      if (c === 'Z'){ out.push(['Z']); x = sx; y = sy; last = c; continue; }
+      const mir = (ok)=>ok.includes(last) ? [2*x - qx, 2*y - qy] : [x, y];
+      const p = c === 'H' ? ['L', a[0], y] : c === 'V' ? ['L', x, a[0]] : c === 'T' ? ['Q', ...mir('QT'), ...a] : c === 'S' ? ['C', ...mir('CS'), ...a] : [c, ...a];
+      out.push(p);
+      if (p[0] === 'Q') [qx, qy] = p.slice(1, 3);
+      if (p[0] === 'C') [qx, qy] = p.slice(3, 5);
+      [x, y] = p.slice(-2);
+      last = c;
+      if (c === 'M'){ sx = x; sy = y; c = 'L'; }          // more pairs after a move are lines
+    } while (i < v.length);
+  });
+  return out;
+}
 
 /* ---- the sky ----
    Today's follows the clock, so a wee lad at sunset says he's behind without

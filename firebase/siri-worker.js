@@ -53,17 +53,25 @@
  * Shortcut speaks whatever comes back -- a failure should be heard, not
  * swallowed. Answers carry CORS headers so the Daybook app can read them too
  * (the Shortcut ignores them). Nothing is opened up by that: every route that
- * writes anything still needs the LOG_TOKEN.
+ * writes anything still needs the LOG_TOKEN, except the widget's two below.
  *
  * THE CLAUDE WIDGET
  * GET /widget?tz=America/Los_Angeles answers in JSON with today's calories and
- * protein and the last seven days. It only reads, and takes no token, so anyone
- * who knows the address can see those numbers.
+ * protein, the last seven days, and the foods you eat most (`picks`, which the
+ * app works out and sends along each time it syncs).
+ * POST /widget/feed {"k": "..."} logs one of those picks, and POST /widget/undo
+ * {"id": "..."} takes back something the widget logged in the last hour.
+ * None of them takes a token, because a widget's code is no place for one. So
+ * anyone who knows the address can see those numbers and foods, and can log a
+ * food from that short list, up to FEED_CAP times in 24 hours. Nothing else in
+ * the log can be added, changed or removed this way.
  */
 
 const DEFAULT_MODEL = 'claude-haiku-4-5-20251001';
 // Shown on the "running" page, so you can tell which code Cloudflare is serving.
-const VERSION = '2026-12-22 widget-1';
+const VERSION = '2026-12-22 widget-2';
+// The most the widget can log in any 24 hours, undone ones included.
+const FEED_CAP = 40;
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -83,6 +91,9 @@ export default {
     const path = url.pathname.replace(/\/+$/, '').toLowerCase() || '/';
     if (path === '/active') return logActive(request, env, await readJSON(request));
     if (path === '/widget' && request.method === 'GET') return widgetData(env, url.searchParams.get('tz'));
+    if (request.method === 'POST' && (path === '/widget/feed' || path === '/widget/undo')) {
+      return widgetWrite(env, path === '/widget/feed', (await readJSON(request)) || {});
+    }
     if (request.method !== 'POST') {
       return say('Daybook Siri logger is running (version ' + VERSION + '). ' +
         (path === '/' ? 'The Shortcut sends a POST.' : 'There’s nothing at ' + url.pathname + ' — check the address.'));
@@ -424,7 +435,7 @@ export function dayBefore(date) {
 }
 
 /* ---------- the Claude widget's numbers ----------
-   Read only. The base and protein target come from /summary, which the app
+   The base and protein target come from /summary, which the app
    writes on every push; the food, movement and workouts are read from the log
    itself, so something logged by Siri shows before the app is next opened.
    The target arithmetic mirrors expected() and typical() in index.html. */
@@ -435,7 +446,50 @@ function json(body, status) {
   });
 }
 
-async function widgetData(env, tz) {
+/* A tap on the widget. Only a key comes in; the food itself is read from the
+   app's own list, so nothing sent here can put words or numbers in the log.
+   Entries go in without a date, as Siri's do, and the app files them. */
+async function widgetWrite(env, feeding, b) {
+  if (!env.FIREBASE_URL || !hasFirebaseAccess(env)) return json({ error: 'The worker is missing its Firebase settings.' }, 500);
+  const now = Date.now(), patch = {};
+  let fed = null;
+  try {
+    const read = async path => {
+      const r = await fbFetch(env, path);
+      if (!r.ok) throw new Error('Firebase said ' + r.status);
+      return r.json();
+    };
+    if (feeding) {
+      const [picks, recent] = await Promise.all([
+        read('/summary/picks.json'), read('/entries.json?orderBy=%22updated%22&startAt=' + (now - 86400000)),
+      ]);
+      const pick = Object.values(picks || {}).find(p => p && p.k === String(b.k || ''));
+      // The list moved on since the widget last looked: send the new one back.
+      if (!pick) return widgetData(env, b.tz, { fed: null });
+      if (Object.keys(recent || {}).filter(id => id.startsWith('widget-')).length >= FEED_CAP) {
+        return json({ error: 'That’s all the widget can log today. Use Daybook.' }, 429);
+      }
+      const id = 'widget-' + crypto.randomUUID(), { k, art, ...food } = pick;
+      patch[id] = { ...food, id, deleted: 0, updated: { '.sv': 'timestamp' } };
+      fed = { id, name: pick.name, cal: pick.cal };
+    } else {
+      const id = String(b.id || '');
+      if (!/^widget-[0-9a-f-]{36}$/.test(id)) return json({ error: 'Not something the widget logged.' }, 400);
+      const e = await read('/entries/' + id + '.json');
+      if (!e || !(Number(e.updated) > now - 3600000)) return json({ error: 'Too late to undo here. Use Daybook.' }, 410);
+      patch[id] = { ...e, deleted: 1, updated: { '.sv': 'timestamp' } };
+    }
+    const r = await fbFetch(env, '/entries.json', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    if (!r.ok) throw new Error('Firebase said ' + r.status);
+  } catch (e) { return json({ error: e.message }, 502); }
+  return widgetData(env, b.tz, { fed });
+}
+
+async function widgetData(env, tz, extra) {
   if (!env.FIREBASE_URL || !hasFirebaseAccess(env)) return json({ error: 'The worker is missing its Firebase settings.' }, 500);
   let clock;
   try {
@@ -527,5 +581,7 @@ async function widgetData(env, tz) {
     proteinTarget: Math.round(Number(summary.proteinTarget) || 0),
     tomorrow: Math.round(base + typical(next.toISOString().slice(0, 10))),
     week,
+    picks: Object.values(summary.picks || {}).filter(p => p && p.k).map(p => ({ k: p.k, name: p.name, cal: p.cal, art: p.art || [] })),
+    ...extra,
   });
 }
