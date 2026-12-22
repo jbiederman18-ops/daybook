@@ -173,9 +173,9 @@ header{padding:30px 0 4px}
 .tsum b{color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums}
 
 /* ---------- sheet ---------- */
-.scrim{position:fixed;inset:0;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity .22s;z-index:40}
+.scrim{position:fixed;inset:0 0 calc(-1*var(--vgap,0px));background:var(--scrim);opacity:0;pointer-events:none;transition:opacity .22s;z-index:40}
 .scrim.open{opacity:1;pointer-events:auto}
-.sheet{position:fixed;left:0;right:0;bottom:0;padding-bottom:var(--kb,0px);z-index:50;background:var(--surface);border-radius:22px 22px 0 0;transform:translateY(106%);transition:transform .28s cubic-bezier(.32,.72,0,1),padding-bottom .3s cubic-bezier(.32,.72,0,1);max-height:92vh;max-height:min(92dvh,calc(100dvh - var(--vvtop,0px) - 10px));display:flex;flex-direction:column;border-top:var(--panel-border) solid var(--ink);overflow:hidden;box-shadow:0 -8px 40px rgba(0,0,0,.45)}
+.sheet{position:fixed;left:0;right:0;bottom:calc(-1*var(--vgap,0px));padding-bottom:var(--kb,0px);z-index:50;background:var(--surface);border-radius:22px 22px 0 0;transform:translateY(106%);transition:transform .28s cubic-bezier(.32,.72,0,1),padding-bottom .3s cubic-bezier(.32,.72,0,1);max-height:92vh;max-height:min(92dvh,calc(100dvh - var(--vvtop,0px) - 10px));display:flex;flex-direction:column;border-top:var(--panel-border) solid var(--ink);overflow:hidden;box-shadow:0 -8px 40px rgba(0,0,0,.45)}
 .sheet::before{content:'';position:absolute;top:0;left:0;right:0;height:var(--strip-h);background-image:var(--strip);background-size:var(--strip-size);border-bottom:var(--border-w) solid var(--ink);z-index:4}
 .sheet.open{transform:translateY(0)}
 .sheet-in{max-width:560px;width:100%;margin:0 auto;padding:0 18px calc(20px + env(safe-area-inset-bottom,0px));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
@@ -559,7 +559,7 @@ html.kb-open .sheet-in:not(:has(.stickysave)){
 
 /* ---------- the log bar ---------- */
 body{padding-bottom:calc(var(--dock-h,150px) + 16px)}
-.dock{position:fixed;left:0;right:0;bottom:0;z-index:30;pointer-events:none}
+.dock{position:fixed;left:0;right:0;bottom:calc(-1*var(--vgap,0px));z-index:30;pointer-events:none}
 .dock-in{pointer-events:auto;position:relative;max-width:560px;margin:0 auto;padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px));
   background:var(--surface);border:var(--panel-border) solid var(--ink);border-bottom:none;border-radius:22px 22px 0 0;box-shadow:0 -6px 28px rgba(0,0,0,.28)}
 .dquick{display:flex;gap:8px;overflow-x:auto;margin:0 -14px;padding:2px 14px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
@@ -1301,7 +1301,7 @@ button.txt{background:none;border:0;padding:0;font:inherit;color:inherit;text-al
 :root[data-tiles][data-flat][data-theme="ring"][data-mode] .dock-in{padding-top:10px;background:var(--ground)}
 /* The bar hangs 2px below the screen and the paint under it overlaps by 2px:
    Safari could round the two edges apart and let a line of tiles through. */
-:root[data-tiles][data-flat][data-theme="ring"][data-mode] .dock{bottom:-2px}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .dock{bottom:calc(-2px - var(--vgap,0px))}
 :root[data-tiles][data-flat][data-theme="ring"][data-mode] .dock::after{top:calc(100% - 2px)}
 :root[data-tiles][data-flat][data-theme="ring"][data-mode] .dock-in{padding-bottom:max(14px,calc(env(safe-area-inset-bottom,0px) - 12px))}
 :root[data-tiles][data-flat][data-theme="ring"][data-mode] .dock .logfield{border-radius:99px;padding:0 18px;background:var(--cb-combo)}
@@ -1664,7 +1664,7 @@ button.txt{background:none;border:0;padding:0;font:inherit;color:inherit;text-al
    ============================================================ */
 :root[data-tiles][data-flat][data-theme="ring"][data-mode] body{padding-bottom:var(--dock-h,96px)}
 :root[data-tiles][data-flat][data-theme="ring"][data-mode] .wrap{padding-bottom:0}
-.scene{position:relative;margin:0 -16px;min-height:calc(100vh - var(--dock-h,96px));min-height:calc(100dvh - var(--dock-h,96px));display:flex;flex-direction:column;overflow:hidden;color:#FFF8EA;font-family:Rubik,system-ui,sans-serif}
+.scene{position:relative;margin:0 -16px;min-height:calc(100vh - var(--dock-h,96px));min-height:calc(100dvh + var(--vgap,0px) - var(--dock-h,96px));display:flex;flex-direction:column;overflow:hidden;color:#FFF8EA;font-family:Rubik,system-ui,sans-serif}
 .scene button{-webkit-appearance:none;appearance:none;border:0;background:none;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
 .scene button:focus-visible,.dayp button:focus-visible{outline:3px solid #F5B82E;outline-offset:2px}
 .sc-top{position:relative;flex:1 0 auto;display:flex;flex-direction:column;background:#0F2740}
@@ -1735,8 +1735,8 @@ button.txt{background:none;border:0;padding:0;font:inherit;color:inherit;text-al
 }
 
 /* the panel behind the number */
-.dayscrim{position:fixed;inset:0;z-index:33;background:rgba(9,24,40,.6);opacity:0;pointer-events:none;transition:opacity .22s}
-.dayp{position:fixed;left:0;right:0;bottom:0;top:calc(64px + env(safe-area-inset-top,0px));z-index:34;max-width:560px;margin:0 auto;display:flex;flex-direction:column;border-radius:18px 18px 0 0;overflow:hidden;background:var(--ground);transform:translateY(102%);visibility:hidden;transition:transform .28s cubic-bezier(.32,.72,0,1),visibility 0s .28s}
+.dayscrim{position:fixed;inset:0 0 calc(-1*var(--vgap,0px));z-index:33;background:rgba(9,24,40,.6);opacity:0;pointer-events:none;transition:opacity .22s}
+.dayp{position:fixed;left:0;right:0;bottom:calc(-1*var(--vgap,0px));top:calc(64px + env(safe-area-inset-top,0px));z-index:34;max-width:560px;margin:0 auto;display:flex;flex-direction:column;border-radius:18px 18px 0 0;overflow:hidden;background:var(--ground);transform:translateY(102%);visibility:hidden;transition:transform .28s cubic-bezier(.32,.72,0,1),visibility 0s .28s}
 body.dayopen{overflow:hidden}
 body.dayopen .dayp{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.32,.72,0,1)}
 body.dayopen .dayscrim{opacity:1;pointer-events:auto}
@@ -5414,6 +5414,37 @@ function toast(msg, action, ms){
    Sheet
    ============================================================ */
 let lastFocus = null, sheetGuard = null;
+/* ---------- the short first screen ----------
+   Opened from the Home Screen, iOS can lay the page out one status bar too
+   short, although the page itself starts behind the clock. Everything pinned
+   to the bottom then floats that far up until the first swipe makes iOS
+   measure again. --vgap is the missing strip, and the bottom edge is moved
+   down by it. It goes back to zero as soon as iOS corrects itself.
+
+   Only a shortfall no bigger than the status bar counts, so a browser's own
+   toolbars, a split screen or a sideways phone never set it. */
+let viewGap = 0;
+function trackViewGap(){
+  if (navigator.standalone !== true) return;
+  const probe = document.createElement('div');
+  probe.setAttribute('aria-hidden', 'true');
+  probe.style.cssText = 'position:fixed;inset:0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none;z-index:-1';
+  document.body.appendChild(probe);
+  const measure = ()=>{
+    const short = screen.height - probe.offsetHeight;
+    const bar = parseFloat(getComputedStyle(probe).paddingTop) || 0;
+    const gap = probe.offsetWidth === screen.width && short > 0 && short <= bar + 4 ? short : 0;
+    if (gap === viewGap) return;
+    viewGap = gap;
+    document.documentElement.style.setProperty('--vgap', gap+'px');
+  };
+  // The probe is resized by the same correction that moves the bar.
+  try { new ResizeObserver(measure).observe(probe); } catch(e){}
+  ['resize','pageshow','scroll'].forEach(n=>window.addEventListener(n, measure, {passive:true}));
+  document.addEventListener('visibilitychange', measure);
+  measure();
+}
+
 /* ---------- the software keyboard ----------
    iOS does not shrink the layout viewport when the keyboard opens, so a
    position:fixed sheet stays pinned to a bottom that is now underneath the
@@ -5447,7 +5478,7 @@ function trackKeyboard(){
     /* Safari's own bottom toolbar accounts for about 50px of difference
        between the two viewports, and treating that as a keyboard makes the
        sheet twitch every time the page scrolls. No keyboard is this short. */
-    const kb = raw > 60 ? raw : 0;
+    const kb = raw > 60 ? raw + viewGap : 0;
     set(kb, kb ? Math.max(0, Math.round(vv.offsetTop)) : 0);
     if (kb && kind && known[kind] !== kb){
       known[kind] = kb;
@@ -10367,6 +10398,7 @@ function updateReady(){
   await load();
   applyTheme();
   readURL();
+  trackViewGap();
   trackKeyboard();
   render();
   /* Anything logged while the last session had no signal goes up now, along
