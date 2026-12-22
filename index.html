@@ -1651,9 +1651,9 @@ let sheetState = null;
    to look when a phrase reads wrong. */
 const COPY = {
   left:'left of', over:'over',
-  added:(n,m)=>'Fed him '+n+(m === 'today' ? '' : ' \u00b7 '+m), removed:n=>'Removed '+n,
+  added:(n,m)=>'Into the lad\u2019s maw it goes! '+n+(m === 'today' ? '' : ' \u00b7 '+m), removed:n=>'Removed '+n,
   saved:'Saved', unsaved:'Removed from saved',
-  savedMeal:'Meal saved', addTo:m=>'Add to '+m,
+  savedMeal:'Meal saved', addTo:m=>'Feed the lad'+(m === 'today' ? '' : ' \u00b7 '+m),
   addFood:'Add food', saveMeal:'Save meal', savedMealsHead:'Save this meal',
   logHead:'What he ate', recentHead:'Your regulars', recentEmpty:'Log something and it turns up here next time.',
   noMeals:'No saved meals yet.', noFoods:'Nothing saved yet.',
@@ -3109,6 +3109,7 @@ let tapeProt = null;
      g -- grown, 0 to 1
      k -- how far the globe has come down onto his shoulders, 0 to 1
      b -- belly, past the target, 0 to 1
+   and one for the moment of eating: m -- how wide his maw is open.
    Nothing is stored: he is worked out from the day, so past days, synced
    devices and undo all agree without any extra data.
    ============================================================ */
@@ -3213,17 +3214,26 @@ function ladSVG(d, mini){
     'Q'+f(-hr*0.66)+','+f(hy+hr*hh)+' '+f(-hr*jaw)+','+f(hy+hr*0.62)+'Q'+f(-hr*0.98)+','+f(hy+hr*0.42)+' '+f(-hr*0.96)+','+f(hy)+
     'C'+f(-hr*0.98)+','+f(hy-hr*0.5)+' '+f(-hr*0.72)+','+f(hy-hr)+' 0,'+f(hy-hr)+'Z';
   const ears = ball(-hr*0.98, hy+hr*0.12, hr*0.2)+ball(hr*0.98, hy+hr*0.12, hr*0.2);
-  const curls = [[-0.9,-0.28,0.25],[-0.72,-0.66,0.32],[-0.32,-0.92,0.36],[0.14,-0.98,0.36],[0.56,-0.8,0.34],[0.86,-0.4,0.27],[-0.34,-0.6,0.3],[0.1,-0.62,0.3],[0.48,-0.54,0.27]]
-    .map(c=>ball(c[0]*hr, hy+c[1]*hr, c[2]*hr)).join('');
+  /* Hair in units of the head: a swept quiff with a pointed fringe, short of
+     the brows. The wee lad's has a cowlick that settles as he grows. */
+  const H = p => p.replace(/(-?[\d.]+),(-?[\d.]+)/g, (m, x, y)=>f(x*hr)+','+f(hy + y*hr));
+  const cow = 1 - up;
+  const hair = H('M-.99,.08C-1.2,-.3 -1.16,-.74 -.84,-.98Q-.9,-1.1 -1.02,-1.14Q-.74,-1.24 -.5,-1.2C-.2,-1.42 .3,-1.46 .84,-1.28Q.7,-1.2 .7,-1.1C1.08,-.9 1.2,-.36 .99,.08L.86,.02Q.88,-.26 .74,-.46Q.4,-.46 .16,-.74Q.02,-.5 -.36,-.44Q-.26,-.54 -.26,-.64Q-.48,-.46 -.76,-.4Q-.7,-.42 -.7,-.5Q-.88,-.26 -.86,.02Z')+
+    (cow > 0.03 ? H('M-.3,-1.2Q-.36,'+(-1.2 - 0.42*cow).toFixed(2)+' '+(-.3 - 0.36*cow).toFixed(2)+','+(-1.2 - 0.5*cow).toFixed(2)+'Q'+(-.3 + 0.36*cow).toFixed(2)+','+(-1.2 - 0.56*cow).toFixed(2)+' .02,-1.2Z') : '');
+  const strands = mini ? '' : '<path d="'+H('M.12,-.84Q-.16,-1.12 -.56,-1.04M.24,-.86Q.3,-1.14 .58,-1.2M.36,-.72Q.72,-.86 .84,-.56M-.34,-.72Q-.66,-.84 -.86,-.58')+
+    '" fill="none" stroke="#9A5B36" stroke-width="2" stroke-linecap="round"/>';
   const eyeY = hy + hr*0.12, eyeX = hr*0.4, er = mix(3.9, 2.5, up), brow = eyeY - mix(8.5, 6, up);
-  const sleepy = b > 0.3;
+  const sleepy = b > 0.3 && !(d.m > 0.05);
   const eyes = both(sleepy
       ? '<path d="M'+f(eyeX-4)+','+f(eyeY)+'q4,4 8,0" fill="none" stroke="'+INK+'" stroke-width="2.4" stroke-linecap="round"/>'
       : '<g class="ladeye"><ellipse cx="'+f(eyeX)+'" cy="'+f(eyeY)+'" rx="'+f(er)+'" ry="'+f(er*1.2)+'" fill="'+INK+'"/><circle cx="'+f(eyeX+er*0.3)+'" cy="'+f(eyeY-er*0.45)+'" r="'+f(er*0.36)+'" fill="#fff"/></g>')+
     both('<path d="M'+f(eyeX-4.5)+','+f(brow+mix(-1.5, 2.2, buff))+'L'+f(eyeX+5)+','+f(brow+mix(0.5, -0.5, buff))+'" stroke="'+HAIR+'" stroke-width="'+f(mix(2, 3.4, buff))+'" stroke-linecap="round"/>'+
       '<ellipse cx="'+f(hr*0.62)+'" cy="'+f(hy+hr*0.44)+'" rx="4.4" ry="2.8" fill="#E8785A" opacity="'+f(Math.max(mix(0.65, 0.1, up), b*0.7))+'"/>');
   const mY = hy + hr*mix(0.52, 0.62, up);
-  const mouth = sleepy ? '<ellipse cx="0" cy="'+f(mY+1)+'" rx="3" ry="3.6" fill="'+INK+'"/>'
+  /* the maw: opens wide for whatever's on its way in */
+  const m = clamp(d.m || 0), maw = m > 0.05 ? '<ellipse cx="0" cy="'+f(mY+1.5)+'" rx="'+f(mix(4, 9.5, m))+'" ry="'+f(mix(2, 8.2, m))+'" fill="#7A1F1F" stroke="'+INK+'" stroke-width="2.4"/>'+
+    '<ellipse cx="0" cy="'+f(mY+1.5+5.2*m)+'" rx="'+f(5.6*m)+'" ry="'+f(3*m)+'" fill="#E8785A"/>' : '';
+  const mouth = maw ? maw : sleepy ? '<ellipse cx="0" cy="'+f(mY+1)+'" rx="3" ry="3.6" fill="'+INK+'"/>'
     : g > 0.7 ? '<path d="M-7.5,'+f(mY-1)+'Q0,'+f(mY+1.5)+' 7.5,'+f(mY-1)+'Q5.5,'+f(mY+7)+' 0,'+f(mY+7)+'Q-5.5,'+f(mY+7)+' -7.5,'+f(mY-1)+'Z" fill="#fff" stroke="'+INK+'" stroke-width="2" stroke-linejoin="round"/>'
     : '<path d="M-5,'+f(mY)+'Q0,'+f(mY+mix(4, 7, g))+' 5,'+f(mY)+'" fill="none" stroke="'+INK+'" stroke-width="2.4" stroke-linecap="round"/>';
   const nose = '<path d="M-2,'+f(hy+hr*0.34)+'q2,2.4 4,0" fill="none" stroke="'+SHADE+'" stroke-width="2.2" stroke-linecap="round"/>';
@@ -3231,7 +3241,7 @@ function ladSVG(d, mini){
   const wr = mini ? 0 : clamp((g - 0.9)/0.1);
   const wreath = wr > 0.02 ? '<g opacity="'+f(wr)+'">'+both([[0.98,-0.3,-62],[0.84,-0.62,-42],[0.58,-0.88,-24],[0.26,-1.04,-8]].map(p=>
       '<ellipse cx="'+f(p[0]*hr)+'" cy="'+f(hy+p[1]*hr)+'" rx="6.4" ry="3.2" transform="rotate('+(-p[2])+' '+f(p[0]*hr)+' '+f(hy+p[1]*hr)+')" fill="#F5B82E" stroke="'+INK+'" stroke-width="1.8"/>').join(''))+'</g>' : '';
-  const head = '<g class="ladhead">'+inked(face+ears, SKIN)+inked(curls, HAIR)+wreath+
+  const head = '<g class="ladhead">'+inked(face+ears, SKIN)+inked(hair, HAIR)+strands+wreath+
     (mini ? both('<circle cx="'+f(eyeX)+'" cy="'+f(eyeY+1)+'" r="4" fill="'+INK+'"/>') : eyes+nose+mouth)+'</g>';
 
   /* ---- the world: comes down onto his shoulders, or sits beside him when he's full ---- */
@@ -3249,7 +3259,15 @@ function ladSVG(d, mini){
 /* The hero's copy of him, on his plinth with the sun coming up behind. It
    grows from what was last on screen, and waits for an open sheet to close so
    you see it happen. */
-let ladNow = null, ladRun = 0, ladDay = '';
+let ladNow = null, ladTo = null, ladRun = 0, ladDay = '', ladAte = 0, ladHungry = false, ladBusy = false;
+/* Where his mouth is, for food to aim at. Same bones as ladSVG. */
+function ladMouthY(g){
+  const up = Math.pow(g, 0.85), hr = 23 - 2*up;
+  return 318 - (24 + 62*up) - (27 + 49*up) - (1 + 8*up) - hr*0.86 + hr*(0.52 + 0.1*up);
+}
+const LAD_BITE = '<path d="M7,-7L17,-17" stroke="#0F2740" stroke-width="10" stroke-linecap="round"/><path d="M7,-7L17,-17" stroke="#FFF8EA" stroke-width="5" stroke-linecap="round"/>'+
+  '<circle cx="19" cy="-15" r="3.4" fill="#FFF8EA" stroke="#0F2740" stroke-width="2"/><circle cx="15" cy="-20" r="3.4" fill="#FFF8EA" stroke="#0F2740" stroke-width="2"/>'+
+  '<path d="M9,-9C14,-1 9,11 -3,13C-13,14 -17,5 -13,-3C-9,-12 1,-16 9,-9Z" fill="#C46A2E" stroke="#0F2740" stroke-width="3"/><path d="M-9,0Q-6,-7 1,-8" fill="none" stroke="#EFA765" stroke-width="3" stroke-linecap="round"/>';
 function ladPaint(d){
   const host = document.getElementById('lad');
   if (!host) return;
@@ -3280,23 +3298,45 @@ function renderLad(ate, tgt){
   }
   const to = ladDials(ate, tgt), rank = ladRank(ate, tgt);
   host.setAttribute('aria-label', 'The lad: '+rank+', '+Math.round(tgt > 0 ? ate/tgt*100 : 0)+' percent fed');
-  const from = ladNow, run = ++ladRun, sameDay = ladDay === viewDate;
+  const same = (a, z) => !!a && a.g === z.g && a.k === z.k && a.b === z.b;
+  const sameDay = ladDay === viewDate, calm = tapeCalm();
   const name = ()=>{ host.querySelector('.ladrank').textContent = rank; };
-  ladDay = viewDate;
-  if (!from || tapeCalm()){ ladNow = to; ladPaint(to); name(); return; }
-  if (from.g === to.g && from.k === to.k && from.b === to.b){ name(); return; }
+  /* A redraw partway through (a sync landing, say) mustn't cut a bite short. */
+  if (ladBusy && sameDay && ate === ladAte && same(ladTo, to)) return;
+  ladHungry = sameDay && !calm && !!ladNow && (ate > ladAte || (ladHungry && ate === ladAte));
+  ladDay = viewDate; ladAte = ate; ladTo = to;
+  const from = ladNow, run = ++ladRun;
+  const done = ()=>{ ladNow = to; ladBusy = false; ladHungry = false; ladPaint(to); name(); };
+  if (!from || calm || (same(from, to) && !ladHungry)){ done(); return; }
+  ladBusy = true;
   const go = ()=>{
     if (run !== ladRun) return;
     if (sameDay && document.body.classList.contains('locked')){ setTimeout(go, 150); return; }
-    const t0 = performance.now(), ms = sameDay ? 1100 : 450;
-    if (sameDay && to.g > from.g){ host.classList.remove('hop'); void host.offsetWidth; host.classList.add('hop'); }
+    const t0 = performance.now(), ms = sameDay ? 1100 : 450, eat = ladHungry ? 720 : 0;
+    const mouthY = ladMouthY(from.g);
+    let grown = false;
     const step = now=>{
       if (run !== ladRun) return;
-      const t = Math.max(0, Math.min(1, (now - t0)/ms)), e = 1 - Math.pow(1 - t, 3);
+      const at = Math.max(0, now - t0);
+      if (at < eat){
+        /* Food arcs in from the left; the maw opens to meet it and snaps shut. */
+        const t = at/eat, fly = Math.min(1, t/0.82), open = t < 0.82 ? Math.min(1, t/0.35) : (1 - t)/0.18;
+        ladPaint({...from, m:open});
+        if (t < 0.82) host.querySelector('.ladart').insertAdjacentHTML('beforeend',
+          '<g transform="translate('+(-190*(1 - fly)).toFixed(1)+' '+(mouthY + 4 - 70*Math.sin(fly*Math.PI)).toFixed(1)+') rotate('+(fly*400).toFixed(0)+') scale('+(1.15 - 0.75*fly*fly).toFixed(2)+')">'+LAD_BITE+'</g>');
+        requestAnimationFrame(step);
+        return;
+      }
+      if (!grown){
+        grown = true;
+        if (eat){ ladHungry = false; host.classList.remove('hop'); void host.offsetWidth; host.classList.add('hop'); }
+      }
+      const t = Math.min(1, (at - eat)/ms), e = 1 - Math.pow(1 - t, 3);
       const part = key => from[key] + (to[key] - from[key])*e;
       ladNow = {g:part('g'), k:part('k'), b:part('b')};
       ladPaint(ladNow);
-      if (t < 1) requestAnimationFrame(step); else { ladNow = to; name(); }
+      if (t > 0.35) name();
+      if (t < 1) requestAnimationFrame(step); else done();
     };
     requestAnimationFrame(step);
   };
@@ -7045,7 +7085,7 @@ function showEstimate(out, items, basis){
       '<div class="estlist" id="eList"></div>'+
     '</div>'+
     '<div class="estbtns"><button class="cta" id="addEst"></button>'+
-      '<button class="cta ghost" id="estSaveMeal">Add &amp; save meal</button></div>'+
+      '<button class="cta ghost" id="estSaveMeal">Feed him &amp; save meal</button></div>'+
     (basis ? '<p class="note" style="margin-top:10px">'+escapeHTML(basis)+'</p>' : '')+
     '<div class="field" style="margin-top:12px"><label>Adjust the total if you like</label>'+
     '<input id="adj" type="number" inputmode="numeric" value="'+rawTotal()+'"></div>';
@@ -7073,7 +7113,7 @@ function showEstimate(out, items, basis){
     });
     const add = out.querySelector('#addEst');
     add.textContent = !list.length ? 'Nothing to add' : list.length > 1
-      ? 'Add '+tot.toLocaleString()+' · '+list.length+' items' : addLabel()+' · '+tot.toLocaleString();
+      ? 'Feed the lad · '+tot.toLocaleString()+' · '+list.length+' items' : addLabel()+' · '+tot.toLocaleString();
     add.disabled = !list.length;
     out.querySelector('#estSaveMeal').disabled = !list.length;
     if (!keepAdj) out.querySelector('#adj').value = tot;
@@ -7100,7 +7140,7 @@ function showEstimate(out, items, basis){
     S.combos.unshift({id:'c'+uid(), name, meal:meal.id, uses:1, up:Date.now(),
       items:l.map(e=>({name:e.name, cal:e.cal, portion:e.portion, src:e.src, ...macCopy(e)}))});
     save(); render();
-    toast(T('savedMeal')+' · '+l.reduce((a,e)=>a+e.cal,0).toLocaleString()+' added');
+    toast(T('savedMeal')+' · '+l.reduce((a,e)=>a+e.cal,0).toLocaleString()+' into the maw');
   };
   paint();
 }
