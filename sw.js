@@ -8,7 +8,7 @@
  * Bump VERSION whenever you change this file or index.html and want every
  * device to drop what it has cached.
  */
-const VERSION = '2026-12-22i';
+const VERSION = '2026-12-22j';
 const PREFIX  = 'daybook-';
 const SHELL   = PREFIX + 'shell-' + VERSION;
 const FONTS   = PREFIX + 'fonts-' + VERSION;
@@ -16,7 +16,8 @@ const FONTS   = PREFIX + 'fonts-' + VERSION;
 // Live endpoints. Requests to these are passed straight through, uncached.
 const LIVE = [
   'api.nal.usda.gov',
-  'api.anthropic.com'
+  'api.anthropic.com',
+  'world.openfoodfacts.org'
 ];
 
 self.addEventListener('install', event => {
@@ -65,6 +66,12 @@ self.addEventListener('fetch', event => {
   }
 
   const sameOrigin = url.origin === self.location.origin;
+  // The barcode reader is 1 MB and never changes within a version, so once it's
+  // here it isn't fetched again.
+  if (sameOrigin && url.pathname.includes('/vendor/')) {
+    event.respondWith(once(req));
+    return;
+  }
   const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
   if (sameOrigin || isFont) {
     event.respondWith(revalidate(req, sameOrigin ? SHELL : FONTS));
@@ -156,6 +163,15 @@ async function pack(url) {
     return (await cache.match(key)) ||
       new Response('{"missing":true}', { headers: { 'Content-Type': 'application/json' } });
   }
+}
+
+async function once(req) {
+  const cache = await caches.open(SHELL);
+  const hit = await cache.match(req);
+  if (hit) return hit;
+  const net = await fetch(req);
+  if (net && net.ok) await cache.put(req, net.clone());
+  return net;
 }
 
 /* Everything else same-origin, plus the two Google Fonts hosts: serve what we

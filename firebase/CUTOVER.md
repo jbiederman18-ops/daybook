@@ -27,6 +27,7 @@ Do the steps in order. Nothing breaks until step 5, and steps 1-4 can be undone.
   Change its URL to `https://YOUR-WORKER.workers.dev/active`, method POST, header
   `x-log-token: YOUR LOG_TOKEN`, JSON body `{"active": <Active Energy>, "date": "<yyyy-MM-dd>"}`.
 - Run it once and confirm the Moved figure appears in the app.
+- `HEALTH.md` adds yesterday's finished totals, resting energy and weight to the same Shortcut.
   (If you'd like me to check the Shortcut first, describe its actions and I'll adjust the steps.)
 
 ## 5. Tighten the rules (this is the actual fix)

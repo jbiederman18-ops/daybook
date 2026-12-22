@@ -29,11 +29,20 @@
  * switch-over can be done in steps: once FIREBASE_SA works, delete
  * FIREBASE_SECRET here and revoke the secret in Firebase.
  *
+ * CHECKING WHAT IT HEARD
+ * The numbers here are Claude's estimate. Each entry goes in marked `chk`,
+ * with the search words (`q`), brand (`qb`) and weight in grams (`eg`) Claude
+ * had in mind. The app sees the mark, offers the entries for a look, and
+ * swaps the estimates for the food database's numbers. They count meanwhile.
+ *
  * ACTIVE CALORIES FROM APPLE HEALTH
  * A "Daybook Moved" Shortcut reads today's Active Energy from Health and
  * POSTs it to /active with the same x-log-token header the Siri Shortcut
  * uses, as JSON: {"active": 412, "date": "2026-09-22"}. The date comes from
  * the phone because only the phone knows which day it is where you are.
+ * It can send more in the same body, all optional: "yesterday_active" and
+ * "yesterday_resting" (the finished day's totals), and "weight_lb" or
+ * "weight_kg" with "weight_date". HEALTH.md has the Shortcut, step by step.
  * Nothing else to set up here.
  *
  * Entries are written without a date or a meal on purpose: Firebase stamps
@@ -49,7 +58,7 @@
 
 const DEFAULT_MODEL = 'claude-haiku-4-5-20251001';
 // Shown on the "running" page, so you can tell which code Cloudflare is serving.
-const VERSION = '2026-10-04 auth-1';
+const VERSION = '2026-12-22 check-1';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -101,7 +110,7 @@ export default {
       patch[id] = {
         id, name: it.name, cal: it.cal, portion: it.portion,
         src: 'Siri', deleted: 0,
-        ...it.mac,
+        ...it.mac, ...it.check,
         updated: { '.sv': 'timestamp' },
       };
     }
@@ -252,8 +261,12 @@ function prompt(desc) {
     'A single dish, however many ingredients it has, is one item.\n' +
     'Assume typical preparation and typical restaurant or home portion sizes unless the description says otherwise.\n' +
     'Macros are grams for the portion: protein, total carbohydrate, fat, and total sugars (natural plus added).\n' +
+    'grams is the edible weight of the whole portion, as eaten. Always give your best figure.\n' +
+    'search is what to look the food up as in the USDA database: the plain food first, then how it was prepared, ' +
+    'with no amounts, and no brand unless it is a packaged or restaurant product. For example "egg, scrambled" or "rice, white, cooked".\n' +
     'Respond with ONLY a JSON object, no markdown fences and no other text:\n' +
     '{"items":[{"name":"short food name","calories":integer,"portion":"the portion you assumed",' +
+    '"grams":number,"search":"database name","brand":"brand or restaurant, or empty",' +
     '"protein_g":number,"carbs_g":number,"fat_g":number,"sugar_g":number}]}';
 }
 
@@ -267,7 +280,7 @@ async function estimate(desc, env) {
     },
     body: JSON.stringify({
       model: env.MODEL || DEFAULT_MODEL,
-      max_tokens: 1024,
+      max_tokens: 3000,
       messages: [{ role: 'user', content: prompt(desc) }],
     }),
   });
@@ -301,14 +314,20 @@ export function parseItems(raw) {
         const v = num(it[f]); if (v !== undefined) mac[k] = v;
       });
     }
+    const eg = Number(it.grams), check = { chk: 1 };
+    const q = String(it.search || '').trim().slice(0, 100), qb = String(it.brand || '').trim().slice(0, 60);
+    if (q) check.q = q;
+    if (qb) check.qb = qb;
+    if (isFinite(eg) && eg > 0 && eg <= 5000) check.eg = Math.round(eg);
     return {
+      check,
       name: String(it.name || 'Siri entry').trim().slice(0, 80),
       cal, portion: String(it.portion || '').slice(0, 80), mac,
     };
   }).filter(Boolean);
 }
 
-/* "Logged eggs, toast and a latte: 540 calories, 27 grams of protein." */
+/* "Logged eggs, toast and a latte: about 540 calories, 27 grams of protein." */
 export function sentence(items) {
   const names = items.map(i => i.name.toLowerCase());
   const list = names.length === 1 ? names[0]
@@ -316,7 +335,7 @@ export function sentence(items) {
   const cal = items.reduce((a, i) => a + i.cal, 0);
   const known = items.filter(i => i.mac.p !== undefined);
   const p = Math.round(known.reduce((a, i) => a + i.mac.p, 0));
-  return 'Logged ' + list + ': ' + cal.toLocaleString('en-US') + ' calories' +
+  return 'Logged ' + list + ': about ' + cal.toLocaleString('en-US') + ' calories' +
     (known.length ? ', ' + p + ' gram' + (p === 1 ? '' : 's') + ' of protein.' : '.');
 }
 
@@ -335,8 +354,11 @@ async function logActive(request, env, b) {
   if (!b || typeof b !== 'object') return say('Send the number as JSON: {"active": 412, "date": "2026-09-22"}.');
   // Field names forgive capitals and stray spaces: "Date " is still date.
   b = Object.fromEntries(Object.entries(b).map(([k, v]) => [String(k).trim().toLowerCase(), v]));
-  const m = String(b.active ?? '').replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
-  const cal = m ? Math.round(Number(m[0])) : NaN;
+  const num = v => {
+    const m = String(v ?? '').replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
+    return m ? Number(m[0]) : NaN;
+  };
+  const cal = Math.round(num(b.active));
   if (!isFinite(cal) || cal < 0 || cal > 20000) return say('That didn’t look like a calorie number: ' + String(b.active ?? 'nothing') + '.');
   /* The phone's own date is best. Without one, Cloudflare knows the time
      zone of the network the request came from, which is right unless you're
@@ -351,14 +373,46 @@ async function logActive(request, env, b) {
     guessed = true;
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return say('The date needs to be yyyy-MM-dd, like 2026-09-22. Got: ' + date + '.');
+  const now = { '.sv': 'timestamp' };
+  const patch = {}, also = [], odd = [];
+  // Field by field, so a day's resting burn survives an active-only update.
+  const put = (d, fields) => Object.entries({ date: d, ...fields, updated: now }).forEach(([k, v]) => { patch['days/' + d + '/' + k] = v; });
+  put(date, { active: cal });
+  /* Yesterday is finished, so these are its real totals -- the last update
+     you ran that day was probably hours before midnight. A zero means Health
+     had nothing, not that you lay still, so it never overwrites a number. */
+  const sent = k => b[k] !== undefined && b[k] !== null && String(b[k]).trim() !== '';
+  const ya = Math.round(num(b.yesterday_active)), yr = Math.round(num(b.yesterday_resting));
+  if (ya > 0 && ya <= 20000) {
+    const y = dayBefore(date), rest = yr >= 800 && yr <= 4000;
+    put(y, { active: ya, ...(rest ? { resting: yr } : {}) });
+    also.push('yesterday’s total');
+    if (sent('yesterday_resting') && !rest) odd.push('resting energy');
+  } else if (sent('yesterday_active') && ya !== 0) odd.push('yesterday’s number');
+  const kg = sent('weight_kg') ? num(b.weight_kg) : sent('weight_lb') ? num(b.weight_lb) / 2.20462262 : NaN;
+  /* Health hands over the last weigh-in it has, which may be a week old. Filed
+     under today, every run would invent a new one and flatten the trend, so
+     the weigh-in has to say which day it was. */
+  const wd = (String(b.weight_date ?? '').trim().match(/^\d{4}-\d{2}-\d{2}/) || [''])[0];
+  if (kg >= 25 && kg <= 350 && wd) {
+    patch['weights/' + wd] = { date: wd, kg: Math.round(kg * 100) / 100, updated: now };
+    also.push('your weight');
+  } else if (sent('weight_kg') || sent('weight_lb')) odd.push(kg >= 25 && kg <= 350 ? 'the weight’s date' : 'weight');
   try {
-    const r = await fbFetch(env, '/days/' + date + '.json', {
-      method: 'PUT',
+    const r = await fbFetch(env, '/.json', {
+      method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ date, active: cal, updated: { '.sv': 'timestamp' } }),
+      body: JSON.stringify(patch),
     });
     if (!r.ok) return say('Your log refused it. Firebase said ' + r.status + '.');
   } catch (e) { return say(e && e.fbAuth ? e.message : 'Couldn’t reach your log.'); }
   return say('Moved: ' + cal.toLocaleString('en-US') + ' active calories for ' + date +
-    (guessed ? ' (date from your time zone)' : '') + '.');
+    (guessed ? ' (date from your time zone)' : '') + (also.length ? ', plus ' + also.join(' and ') : '') + '.' +
+    (odd.length ? ' I couldn’t read ' + odd.join(' or ') + '.' : ''));
+}
+
+export function dayBefore(date) {
+  const t = new Date(date + 'T12:00:00Z');
+  t.setUTCDate(t.getUTCDate() - 1);
+  return t.toISOString().slice(0, 10);
 }
