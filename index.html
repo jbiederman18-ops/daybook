@@ -1464,6 +1464,7 @@ body.locked .toast{bottom:calc(26px + var(--kb,0px) + env(safe-area-inset-bottom
 .ladbod{transform-box:view-box;transform-origin:0 318px;animation:ladbreathe 3.2s ease-in-out infinite}
 .lad.hop .ladbod{animation:ladhop .6s ease-out 1}
 .ladrays{animation:ladrays 40s linear infinite}
+.lad.rest *,body.locked .lad *{animation-play-state:paused!important}
 @keyframes ladbreathe{50%{transform:scale(1.008,1.014)}}
 @keyframes ladhop{0%{transform:none}20%{transform:scale(1.07,.92)}48%{transform:translateY(-14px) scale(.97,1.04)}76%{transform:scale(1.04,.96)}100%{transform:none}}
 @keyframes ladrays{to{transform:rotate(360deg)}}
@@ -2416,6 +2417,7 @@ function serverNow(r){
   return isFinite(t) ? t : Date.now();
 }
 
+let deepPullAt = 0;
 async function pullSync(){
   if (!S.settings.syncUrl) return false;
   let data = null, err = 'Could not reach Firebase';
@@ -2426,7 +2428,14 @@ async function pullSync(){
     /* Three queried reads in parallel plus the profile node. Needs
        ".indexOn": "updated" on entries, library and days in the rules, or
        Firebase answers 400 rather than scanning. */
-    const q = 'orderBy=%22updated%22&startAt='+(S.sync.lastPull||0);
+    /* Rows carry the time they were made, not the time they arrived. Lunch
+       logged offline at one and sent at three is stamped one, so a device
+       that last pulled at two would never ask for it. The first pull after
+       opening, and one an hour after that, looks back two weeks; the merge
+       skips whatever is already here. */
+    const deep = Date.now() - deepPullAt > 3600000;
+    const from = Math.max(0, (S.sync.lastPull||0) - (deep ? 14*864e5 : 0));
+    const q = 'orderBy=%22updated%22&startAt='+from;
     await fbReady();
     try {
       /* Workouts are read whole: a handful a week, and no index needed in
@@ -2458,6 +2467,7 @@ async function pullSync(){
           moves:   vals(await rm.json()),
           now: serverNow(re)
         };
+        if (deep) deepPullAt = Date.now();
       }
     } catch(e){ err = 'Could not reach Firebase'; }
   }
@@ -3252,8 +3262,8 @@ function ladSVG(d, mini){
   const GR = 58, sky = k > 0.01 ? globe(0, mix(-90, shY - 96, 1 - Math.pow(1 - k, 2)), GR) : '';
   const down = b > 0.05 ? globe(-74, FLOOR - 38, 40) : '';
 
-  return sky + down + '<g class="ladbod">' + legs + inked(body, SKIN) + chestLines + belly + skirt +
-    (k > 0.3 ? head + arm : arm + head) + '</g>';
+  return sky + down + legs + inked(body, SKIN) + chestLines + belly + skirt +
+    (k > 0.3 ? head + arm : arm + head);
 }
 
 /* The hero's copy of him, on his plinth with the sun coming up behind. It
@@ -3268,18 +3278,37 @@ function ladMouthY(g){
 const LAD_BITE = '<path d="M7,-7L17,-17" stroke="#0F2740" stroke-width="10" stroke-linecap="round"/><path d="M7,-7L17,-17" stroke="#FFF8EA" stroke-width="5" stroke-linecap="round"/>'+
   '<circle cx="19" cy="-15" r="3.4" fill="#FFF8EA" stroke="#0F2740" stroke-width="2"/><circle cx="15" cy="-20" r="3.4" fill="#FFF8EA" stroke="#0F2740" stroke-width="2"/>'+
   '<path d="M9,-9C14,-1 9,11 -3,13C-13,14 -17,5 -13,-3C-9,-12 1,-16 9,-9Z" fill="#C46A2E" stroke="#0F2740" stroke-width="3"/><path d="M-9,0Q-6,-7 1,-8" fill="none" stroke="#EFA765" stroke-width="3" stroke-linecap="round"/>';
+/* Draws markup into a group by changing only the attributes that moved. A
+   rebuild every frame made a slow phone throw away and re-create a hundred
+   nodes sixty times a second, and restarted his breathing and hop each time. */
+function ladDraw(el, html){
+  const attrs = [];
+  const sk = html.replace(/<(\w+)((?:\s+[\w-]+="[^"]*")*)\s*\/?>/g, (m, tag, a)=>{
+    const list = a.match(/[\w-]+="[^"]*"/g) || [];
+    attrs.push(list);
+    return '<'+tag+' '+list.map(x=>x.slice(0, x.indexOf('='))).join(' ')+'>';
+  });
+  if (el.__sk !== sk){
+    el.innerHTML = html;
+    el.__sk = sk; el.__nodes = [...el.querySelectorAll('*')]; el.__attrs = attrs;
+    return;
+  }
+  attrs.forEach((list, n)=>list.forEach((x, m)=>{
+    if (x === el.__attrs[n][m]) return;
+    const cut = x.indexOf('=');
+    el.__nodes[n].setAttribute(x.slice(0, cut), x.slice(cut + 2, -1));
+  }));
+  el.__attrs = attrs;
+}
 function ladPaint(d){
   const host = document.getElementById('lad');
   if (!host) return;
   const y = 318 - 24 - 76*d.g, r = 56 + 52*d.g;
   let rays = '';
   if (d.k > 0.01) for (let i=0;i<16;i++) rays += '<path d="M-5,-122L0,-190L5,-122Z" transform="rotate('+(i*22.5)+')"/>';
-  host.querySelector('.ladart').innerHTML =
-    '<circle cx="0" cy="'+y+'" r="'+r+'" fill="#F5B82E" opacity="'+(0.28 + 0.62*d.g)+'"/>'+
-    (rays ? '<g transform="translate(0 '+y+')"><g class="ladrays" fill="#F5B82E" opacity="'+(0.55*d.k)+'">'+rays+'</g></g>' : '')+
-    '<path d="M-92,318H92L86,328H-86Z" fill="#FFF8EA" stroke="#0F2740" stroke-width="3" stroke-linejoin="round"/>'+
-    '<path d="M-80,328H80V362H-80Z" fill="#E9DFC8" stroke="#0F2740" stroke-width="3" stroke-linejoin="round"/>'+
-    ladSVG(d);
+  ladDraw(host.querySelector('.ladsun'), '<circle cx="0" cy="'+y.toFixed(1)+'" r="'+r.toFixed(1)+'" fill="#F5B82E" opacity="'+(0.28 + 0.62*d.g).toFixed(2)+'"/>'+
+    (rays ? '<g transform="translate(0 '+y.toFixed(1)+')"><g class="ladrays" fill="#F5B82E" opacity="'+(0.55*d.k).toFixed(2)+'">'+rays+'</g></g>' : ''));
+  ladDraw(host.querySelector('.ladbod'), ladSVG(d));
 }
 function renderLad(ate, tgt){
   const hl = document.querySelector('.htile .hl');
@@ -3288,13 +3317,18 @@ function renderLad(ate, tgt){
   if (!host){
     host = document.createElement('button');
     host.id = 'lad'; host.className = 'lad'; host.type = 'button';
-    host.innerHTML = '<svg viewBox="-120 0 240 364" aria-hidden="true"><g class="ladart"></g><text class="ladrank" x="0" y="351" text-anchor="middle"></text></svg>';
+    host.innerHTML = '<svg viewBox="-120 0 240 364" aria-hidden="true"><g class="ladsun"></g>'+
+      '<path d="M-92,318H92L86,328H-86Z" fill="#FFF8EA" stroke="#0F2740" stroke-width="3" stroke-linejoin="round"/>'+
+      '<path d="M-80,328H80V362H-80Z" fill="#E9DFC8" stroke="#0F2740" stroke-width="3" stroke-linejoin="round"/>'+
+      '<g class="ladbod"></g><g class="ladbite" visibility="hidden">'+LAD_BITE+'</g><text class="ladrank" x="0" y="351" text-anchor="middle"></text></svg>';
     host.onclick = ()=>{
       if (tapeCalm()) return;
       buzz(10);
       host.classList.remove('hop'); void host.offsetWidth; host.classList.add('hop');
     };
     hl.appendChild(host);
+    /* Nothing moves while he's scrolled away: it would only cost battery. */
+    try { new IntersectionObserver(es=>host.classList.toggle('rest', !es[es.length-1].isIntersecting)).observe(host); } catch(e){}
   }
   const to = ladDials(ate, tgt), rank = ladRank(ate, tgt);
   host.setAttribute('aria-label', 'The lad: '+rank+', '+Math.round(tgt > 0 ? ate/tgt*100 : 0)+' percent fed');
@@ -3305,30 +3339,35 @@ function renderLad(ate, tgt){
   if (ladBusy && sameDay && ate === ladAte && same(ladTo, to)) return;
   ladHungry = sameDay && !calm && !!ladNow && (ate > ladAte || (ladHungry && ate === ladAte));
   ladDay = viewDate; ladAte = ate; ladTo = to;
-  const from = ladNow, run = ++ladRun;
+  // Opening the app: he grows up to where the day has got to.
+  if (!ladNow && !calm && to.g > 0){ ladNow = {g:0, k:0, b:0}; ladPaint(ladNow); }
+  const from = ladNow, run = ++ladRun, bite = host.querySelector('.ladbite');
+  bite.setAttribute('visibility', 'hidden');
   const done = ()=>{ ladNow = to; ladBusy = false; ladHungry = false; ladPaint(to); name(); };
   if (!from || calm || (same(from, to) && !ladHungry)){ done(); return; }
   ladBusy = true;
   const go = ()=>{
     if (run !== ladRun) return;
     if (sameDay && document.body.classList.contains('locked')){ setTimeout(go, 150); return; }
-    const t0 = performance.now(), ms = sameDay ? 1100 : 450, eat = ladHungry ? 720 : 0;
+    const ms = sameDay ? 1100 : 600, eat = ladHungry ? 720 : 0;
     const mouthY = ladMouthY(from.g);
-    let grown = false;
+    let grown = false, last = 0, at = 0;
     const step = now=>{
       if (run !== ladRun) return;
-      const at = Math.max(0, now - t0);
+      /* A long frame slows him down for a moment rather than skipping ahead. */
+      at += last ? Math.min(34, now - last) : 0; last = now;
       if (at < eat){
         /* Food arcs in from the left; the maw opens to meet it and snaps shut. */
         const t = at/eat, fly = Math.min(1, t/0.82), open = t < 0.82 ? Math.min(1, t/0.35) : (1 - t)/0.18;
         ladPaint({...from, m:open});
-        if (t < 0.82) host.querySelector('.ladart').insertAdjacentHTML('beforeend',
-          '<g transform="translate('+(-190*(1 - fly)).toFixed(1)+' '+(mouthY + 4 - 70*Math.sin(fly*Math.PI)).toFixed(1)+') rotate('+(fly*400).toFixed(0)+') scale('+(1.15 - 0.75*fly*fly).toFixed(2)+')">'+LAD_BITE+'</g>');
+        bite.setAttribute('visibility', t < 0.82 ? 'visible' : 'hidden');
+        bite.setAttribute('transform', 'translate('+(-190*(1 - fly)).toFixed(1)+' '+(mouthY + 4 - 70*Math.sin(fly*Math.PI)).toFixed(1)+') rotate('+(fly*400).toFixed(0)+') scale('+(1.15 - 0.75*fly*fly).toFixed(2)+')');
         requestAnimationFrame(step);
         return;
       }
       if (!grown){
         grown = true;
+        bite.setAttribute('visibility', 'hidden');
         if (eat){ ladHungry = false; host.classList.remove('hop'); void host.offsetWidth; host.classList.add('hop'); }
       }
       const t = Math.min(1, (at - eat)/ms), e = 1 - Math.pow(1 - t, 3);
@@ -4586,11 +4625,112 @@ function learnPick(q, target){
   }
   persistPicks();
 }
+/* ---------- amounts in a search ----------
+   "2 eggs", "200g chicken", "half an avocado", "3 slices of bacon": the
+   amount comes off the front (a weight may also trail), the rest is searched,
+   and the amount is filled in for you. Null when there isn't one. */
+const AMT_WORDS = {a:1, an:1, one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10, twelve:12, dozen:12, half:0.5, couple:2};
+const AMT_GRAMS = {g:1, gram:1, grams:1, kg:1000, oz:G_PER_OZ, ounce:G_PER_OZ, ounces:G_PER_OZ, lb:453.6, lbs:453.6, pound:453.6, pounds:453.6};
+const AMT_UNITS = {cup:'cup', cups:'cup', tbsp:'tablespoon', tbsps:'tablespoon', tablespoon:'tablespoon', tablespoons:'tablespoon', tsp:'teaspoon', tsps:'teaspoon',
+  teaspoon:'teaspoon', teaspoons:'teaspoon', slice:'slice', slices:'slice', piece:'piece', pieces:'piece', serving:'serving', servings:'serving', scoop:'scoop', scoops:'scoop',
+  can:'can', cans:'can', bottle:'bottle', bottles:'bottle', bowl:'bowl', bowls:'bowl'};
+/* Names that start with a number of their own. */
+const AMT_NOT = /^(7 ?up|7 eleven|3 musketeers|three musketeers|5 guys|five guys|5 hour|100 grand|88 acres|50 50|(one|a|1) a day|\d+ (bean|cheese|grain|layer|spice|calorie|island)s?\b)/;
+function splitAmount(text){
+  const raw = String(text || '').trim();
+  const v = raw.toLowerCase().replace(/(\d)?\s*([\u00bc\u00bd\u00be])/g, (m, d, f)=>(d ? d+' ' : '')+({'\u00bc':'1/4', '\u00bd':'1/2', '\u00be':'3/4'})[f]);
+  if (!v || AMT_NOT.test(v.replace(/-/g, ' '))) return null;
+  const make = (qty, u, q)=>{
+    q = q.replace(/^of\s+/, '').trim();
+    if (!(qty > 0) || q.replace(/[^a-z]/g, '').length < 2) return null;
+    if (u && AMT_GRAMS[u]){ const g = qty*AMT_GRAMS[u]; return g <= 5000 ? {q, qty, grams:g} : null; }
+    return qty <= 50 ? {q, qty, unit: u ? AMT_UNITS[u] : ''} : null;
+  };
+  const units = Object.keys(AMT_GRAMS).concat(Object.keys(AMT_UNITS)).sort((a, b)=>b.length - a.length).join('|');
+  let m = v.match(/^(?:(\d+)\s+)?(\d+)\/(\d+)\s+(.*)$/), qty = 0, rest = '';
+  if (m && +m[2] >= +m[3]) return null;                          // 90/10 beef
+  if (m){ qty = (+m[1] || 0) + m[2]/m[3]; rest = m[4]; }
+  else if ((m = v.match(/^(\d+(?:\.\d+)?|\.\d+)(?![\d.%])\s*(.*)$/))){ qty = +m[1]; rest = m[2]; }
+  else if ((m = v.match(/^(half|couple|dozen|an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+(.*)$/))){
+    qty = AMT_WORDS[m[1]]; rest = m[2];
+    const n = rest.match(/^(half|couple|dozen)\s+(.*)$/);           // "a half", "a dozen"
+    if (n && qty === 1){ qty = AMT_WORDS[n[1]]; rest = n[2]; }
+    else if (n && n[1] === 'dozen'){ qty *= 12; rest = n[2]; }
+    rest = rest.replace(/^of\s+/, '').replace(/^an?\s+/, '');      // "half an avocado"
+  }
+  if (qty){
+    /* "2 x eggs", and a bare word glued to a number ("7up") isn't an amount. */
+    rest = rest.replace(/^[x\u00d7]\s+/, '');
+    const u = rest.match(new RegExp('^('+units+')\\b\\.?\\s*(.*)$'));
+    if (u) return make(qty, u[1], u[2]);
+    return /^[\d.]+(?!x\s)[a-z]/.test(v) ? null : make(qty, '', rest);
+  }
+  m = v.match(/^(.*\S)\s+(\d+(?:\.\d+)?)\s*(kg|g|grams?|oz|ounces?|lbs?|pounds?)$/);
+  return m ? make(+m[2], m[3], m[1]) : null;
+}
+/* The words to search for, with any amount taken off. */
+function searchWords(q){ const a = splitAmount(q); return a ? a.q : q; }
+
+/* Which of a food's portions an amount means, and how many of it. */
+const AMT_MEASURE = /\b(cups?|tbsp|tablespoons?|tsp|teaspoons?|oz|ounces?|fl|inch(es)?|pints?|quarts?|gallons?|ml|g|grams?|liters?|racc|nlea)\b/;
+function pickAmount(options, amt, name){
+  if (!amt) return null;
+  if (amt.grams){
+    const at = options.findIndex(o=>o.w && o.grams === 100);
+    return at < 0 ? null : {pick:at, qty:amt.grams/100};
+  }
+  const nameWords = new Set(searchNorm(name).replace(/[,()]/g, ' ').split(' ').filter(Boolean).map(searchStem));
+  let best = null;
+  options.forEach((o, i)=>{
+    const m = o.w ? null : String(o.label).toLowerCase().match(/^(\d+(?:\.\d+)?)\s+(.+)$/);
+    if (!m || !(+m[1] > 0)) return;
+    const main = m[2].split(/[,(]/)[0].trim().replace(/\btbsps?\b/g, 'tablespoon').replace(/\btsps?\b/g, 'teaspoon');
+    const words = main.split(/\s+/).map(searchStem);
+    let cost;
+    if (amt.unit){
+      if (!words.includes(searchStem(amt.unit))) return;
+      cost = words.length === 1 ? 0 : /medium|regular/.test(main) ? 0.2 : 1;
+    } else {
+      if (AMT_MEASURE.test(main)) return;
+      cost = words.some(w=>nameWords.has(w)) ? 0 : /^(fruit|whole|item|each|piece|medium)\b/.test(main) ? 1
+        : /^large\b/.test(main) ? 1.2 : /slice/.test(main) ? 3 : 2;
+    }
+    if (m[2].length > main.length) cost += 0.4;
+    if (/thin|snack|mini|crust|extra|jumbo|small|individual/.test(m[2])) cost += 0.8;
+    if (!best || cost < best.cost) best = {pick:i, qty:amt.qty/+m[1], cost};
+  });
+  return best;
+}
+/* A regular from your log at the amount you typed. Scaled only when both
+   sides plainly count the same thing; otherwise it's left as you last had it. */
+function scaleRecent(r, amt){
+  if (!amt) return r;
+  const g0 = gramsOf(r), P = splitPortion(r.portion);
+  let k = 0, portion = '';
+  if (amt.grams){
+    if (!(g0 > 0)) return r;
+    k = amt.grams/g0;
+    portion = weightLabel(amt.grams, foodUnit());
+  } else {
+    const m = P.form === 'of' ? null : P.named.toLowerCase().match(/^(\d+(?:\.\d+)?)\s+([a-z]+(?:\s+[a-z]+){0,2})$/);
+    if (!m || !(+m[1] > 0)) return r;
+    const ws = m[2].split(' ').map(w=>searchStem(AMT_UNITS[w] || w));
+    const names = searchNorm(r.name).replace(/[,()]/g, ' ').split(' ').map(searchStem);
+    if (amt.unit ? !ws.includes(searchStem(amt.unit))
+      : AMT_MEASURE.test(m[2]) || !ws.some(w=>names.includes(w) || /^(small|medium|large|piece|whole|fruit|item)$/.test(w))) return r;
+    const each = amt.qty/+m[1];
+    k = each/P.qty;
+    portion = joinPortion(each, P.named, g0*k, foodUnit(), P.form);
+  }
+  if (!(k > 0) || Math.abs(k - 1) < 1e-6) return r;
+  return {...r, cal:Math.round((+r.cal || 0)*k), ...(g0 > 0 ? {g:Math.round(g0*k)} : {}), portion, ...macCopy(r, k)};
+}
+
 /* The search box, if a search led here. */
 function learnFromSearch(target){
   const el = document.getElementById('q');
   const q = el && el.value.trim();
-  if (q && !firstURL(q)) learnPick(q, target);
+  if (q && !firstURL(q)) learnPick(searchWords(q), target);
 }
 /* Same words: a strong pull, growing with repeats. Still typing ("fr" on the
    way to "fries"): three quarters of that. */
@@ -5460,6 +5600,20 @@ function cleanToken(v){
 
 /* The pack is fetched once and then lives in the service worker cache, so
    this is nearly free on later loads and works with no connection at all. */
+/* The matcher splits every name into words the first time it sees it. For the
+   whole pack that was most of a second on a phone, spent on your first
+   keystroke. Done ahead instead, in slices too short to notice. */
+function warmSearch(){
+  const list = PACK || [];
+  let i = 0;
+  const slice = ()=>{
+    if (PACK !== list) return;
+    const t = performance.now();
+    while (i < list.length && performance.now() - t < 6) { searchIndex(list[i], [list[i].name, list[i].brand]); i++; }
+    if (i < list.length) setTimeout(slice, 24);
+  };
+  setTimeout(slice, 600);
+}
 async function loadPack(force){
   if (packState === 'loading') return;
   if (PACK && !force) return;
@@ -5481,6 +5635,7 @@ async function loadPack(force){
       // variant. It's how "fries" knows you mean french fries.
       pop: +f[6] || 0
     }));
+    warmSearch();
     POP = new Map();
     PACK.forEach(f=>{ if (f.pop) POP.set(f.id, f.pop); });
     PACK_INFO = {built:d.built||'', count:PACK.length, sources:d.sources||[]};
@@ -6500,7 +6655,7 @@ function divider(host, text){
 
 /* Returns {rows, ids} — the fdcIds already on screen, so the USDA layer can
    skip them rather than printing the same food twice. */
-function renderLocal(q, host){
+function renderLocal(q, host, amt){
   const ids = new Set(), views = [];
   let rows = 0;
   host.innerHTML = '';
@@ -6511,7 +6666,7 @@ function renderLocal(q, host){
     ? searchRecents(q, sheetState.meal.id, 6) : [];
   if (mine.length){
     divider(host, T('recentHead'));
-    mine.forEach(r=>{ host.appendChild(recentRow(r)); rows++; });
+    mine.forEach(r=>{ host.appendChild(recentRow(scaleRecent(r, amt))); rows++; });
   }
 
   const found = searchLocal(q, mine.length ? 12 : 25);
@@ -6523,10 +6678,10 @@ function renderLocal(q, host){
       const btn = document.createElement('button');
       btn.className = 'res';
       btn.innerHTML = '<div class="txt"><span class="nm"></span><span class="sub"></span></div>'+
-        '<span class="kc">'+perUnitHTML(f.kcal)+'</span>';
+        '<span class="kc">'+(amountHTML(asFood(f), f.kcal, amt) || perUnitHTML(f.kcal))+'</span>';
       btn.querySelector('.nm').textContent = titleCase(f.name);
       btn.querySelector('.sub').textContent = [f.brand, f.type, macRate(f.mac)].filter(Boolean).join(' · ');
-      btn.onclick = ()=>openPortion(asFood(f), f.kcal, btn);
+      btn.onclick = ()=>openPortion(asFood(f), f.kcal, btn, amt);
       host.appendChild(btn);
       rows++;
     });
@@ -6542,9 +6697,11 @@ function paintSearch(q){
   if (searchAbort){ searchAbort.abort(); searchAbort = null; }
   if (!q){ showRecents(out); return null; }
 
+  const typed = q, amt = splitAmount(q);
+  if (amt) q = amt.q;
   out.innerHTML = '<div id="rLocal"></div><div id="rNet"></div>';
-  if (wantsEstimate(q) && canEstimate()) out.insertBefore(estimateRow(q), out.firstChild);
-  const local = renderLocal(q, out.querySelector('#rLocal'));
+  if (wantsEstimate(typed) && canEstimate()) out.insertBefore(estimateRow(typed), out.firstChild);
+  const local = renderLocal(q, out.querySelector('#rLocal'), amt);
   out.__localIds = local.ids;
   out.__localViews = local.views;
   out.__localRows = local.rows;
@@ -6558,7 +6715,7 @@ function paintSearch(q){
       ? '<p class="note">'+escapeHTML(why)+'</p>'
       : '<div class="empty">Nothing on this device matches.<br>'+escapeHTML(why)+
         (online() ? '' : '<br>Or tap Just calories and type the number in.')+'</div>';
-    if (online()) net.appendChild(estimateHandoff(q));
+    if (online()) net.appendChild(estimateHandoff(typed));
   } else if (q.length < MIN_Q){
     net.innerHTML = local.rows ? '' : '<p class="note">Keep typing to search the database.</p>';
   } else {
@@ -6580,6 +6737,8 @@ async function runSearch(q, force){
   if (!out.querySelector('#rNet')) paintSearch(q);
   const net = out.querySelector('#rNet');
   if (!net || !online() || !S.settings.usdaKey) return;
+  const typed = q, amt = splitAmount(q);
+  if (amt) q = amt.q;
   if (q.length < MIN_Q && !force) return;
   if (!net.querySelector('.spin')) net.innerHTML = '<span class="spin"></span>';
   if (searchAbort) searchAbort.abort();
@@ -6638,7 +6797,7 @@ async function runSearch(q, force){
       net.innerHTML = localRows
         ? '<p class="note">The database had nothing to add to that.</p>'
         : '<div class="empty">No matches in the database.</div>';
-      net.appendChild(estimateHandoff(q));
+      net.appendChild(estimateHandoff(typed));
       return;
     }
     net.innerHTML = '';
@@ -6648,13 +6807,13 @@ async function runSearch(q, force){
       const btn = document.createElement('button');
       btn.className = 'res';
       btn.innerHTML = '<div class="txt"><span class="nm"></span><span class="sub"></span></div>'+
-                      '<span class="kc">'+perUnitHTML(per100)+'</span>';
+                      '<span class="kc">'+(amountHTML(f, per100, amt) || perUnitHTML(per100))+'</span>';
       btn.querySelector('.nm').textContent = titleCase(f.description);
       btn.querySelector('.sub').textContent = [brandText(f.brandOwner, f.brandName), f.dataType, macRate(macPer100(f))].filter(Boolean).join(' · ');
-      btn.onclick = ()=>openPortion(f, per100, btn);
+      btn.onclick = ()=>openPortion(f, per100, btn, amt);
       net.appendChild(btn);
     });
-    net.appendChild(estimateHandoff(q));
+    net.appendChild(estimateHandoff(typed));
   } catch(err){
     if (err && err.name === 'AbortError') return;   // a newer search took over
     if (!alive()) return;
@@ -6662,8 +6821,8 @@ async function runSearch(q, force){
     // the extra results and nothing else.
     net.innerHTML = fdcErrorHTML(err);
     const retry = net.querySelector('[data-retry]');
-    if (retry) retry.onclick = ()=>{ net.innerHTML = '<span class="spin"></span>'; runSearch(q, true); };
-    net.appendChild(estimateHandoff(q));
+    if (retry) retry.onclick = ()=>{ net.innerHTML = '<span class="spin"></span>'; runSearch(typed, true); };
+    net.appendChild(estimateHandoff(typed));
   } finally {
     if (searchAbort === ac) searchAbort = null;
   }
@@ -6673,7 +6832,43 @@ function titleCase(s){
 }
 
 /* ---------- portion picker ---------- */
-async function openPortion(food, per100, row){
+function portionOptions(food){
+  // Plain-weight options in both units, the one you prefer first. Marked w:1
+  // so the entry can be labelled with the real weight rather than the chip.
+  let options = foodUnit() === 'oz'
+    ? [{label:'1 oz', grams:G_PER_OZ, w:1}, {label:'100 g', grams:100, w:1}]
+    : [{label:'100 g', grams:100, w:1}, {label:'1 oz', grams:G_PER_OZ, w:1}];
+  if (food.servingSize && food.servingSizeUnit && /g|ml/i.test(food.servingSizeUnit)){
+    const g0 = Number(food.servingSize);
+    if (isFinite(g0) && g0 > 0) options.unshift({
+      label: (food.householdServingFullText || (food.servingSize+' '+food.servingSizeUnit)),
+      grams: g0
+    });
+  }
+  const plain = options;
+  const named = list => list
+    .map(p=>({label:p[0], grams:Number(p[1])}))
+    .filter(o=>o.label && isFinite(o.grams) && o.grams > 0)
+    .concat(plain);
+  const dedupe = list => {
+    const seen = new Set();
+    return list.filter(o=>{ const k=o.label+o.grams; if(seen.has(k))return false; seen.add(k); return true; }).slice(0,12);
+  };
+  // Portions came down with the pack, or were kept from a previous lookup.
+  // They go in front of the plain 100 g so the useful one is the default.
+  const cached = food._local ? (food._portions||[]) : seenPortions(food.fdcId);
+  return {options: dedupe(cached.length ? named(cached) : options), named, dedupe, cached};
+}
+/* "143 for 2" in place of the per-100 g rate, once you've said how much. */
+function amountHTML(food, per100, amt){
+  if (!amt) return '';
+  const o = portionOptions(food).options, hit = pickAmount(o, amt, food.description);
+  if (!hit) return '';
+  const g = o[hit.pick].grams*hit.qty;
+  return Math.round(per100/100*g).toLocaleString()+'<span style="font-size:11px;color:var(--ink-faint)"> for '+
+    escapeHTML(amt.grams ? weightLabel(g, foodUnit()) : trimNum(amt.qty)+(amt.unit ? ' '+amt.unit : ''))+'</span>';
+}
+async function openPortion(food, per100, row, amt){
   const name = titleCase(food.description);
   if (row){
     /* In place, under the result you tapped: the list stays where it was,
@@ -6694,37 +6889,15 @@ async function openPortion(food, per100, row){
       '<div id="portions"><span class="spin"></span></div>');
   }
 
-  // Plain-weight options in both units, the one you prefer first. Marked w:1
-  // so the entry can be labelled with the real weight rather than the chip.
-  let options = foodUnit() === 'oz'
-    ? [{label:'1 oz', grams:G_PER_OZ, w:1}, {label:'100 g', grams:100, w:1}]
-    : [{label:'100 g', grams:100, w:1}, {label:'1 oz', grams:G_PER_OZ, w:1}];
-  if (food.servingSize && food.servingSizeUnit && /g|ml/i.test(food.servingSizeUnit)){
-    const g0 = Number(food.servingSize);
-    if (isFinite(g0) && g0 > 0) options.unshift({
-      label: (food.householdServingFullText || (food.servingSize+' '+food.servingSizeUnit)),
-      grams: g0
-    });
-  }
-  const namedFirst = list => list
-    .map(p=>({label:p[0], grams:Number(p[1])}))
-    .filter(o=>o.label && isFinite(o.grams) && o.grams > 0)
-    .concat(options);
-  const dedupe = list => {
-    const seen = new Set();
-    return list.filter(o=>{ const k=o.label+o.grams; if(seen.has(k))return false; seen.add(k); return true; }).slice(0,12);
-  };
-
-  // Portions came down with the pack, or were kept from a previous lookup.
-  // They go in front of the plain 100 g so the useful one is the default.
-  const cached = food._local ? (food._portions||[]) : seenPortions(food.fdcId);
-  if (cached.length) options = namedFirst(cached);
-  options = dedupe(options);
+  const {options:first, named:namedFirst, dedupe, cached} = portionOptions(food);
+  let options = first;
 
   // You may have closed the sheet on the way in.
   if (!sheetState) return;
 
   let pick = 0, qty = 1, touched = false;
+  const asked = pickAmount(options, amt, food.description);
+  if (asked){ pick = asked.pick; qty = asked.qty; }
   const host = document.getElementById('portions');
   let mac = food._mac || macPer100(food) || null;
   let macWait = false;
@@ -6836,6 +7009,9 @@ async function openPortion(food, per100, row){
       if (!sheetState || !document.body.contains(host)) return;
       const was = options[pick];
       const next = dedupe(namedFirst(got));
+      // An amount you typed that nothing could answer until these arrived.
+      const late = !asked && pickAmount(next, amt, food.description);
+      if (late){ options = next; pick = late.pick; qty = late.qty; draw(); return; }
       const at = next.findIndex(o=>o.label === was.label && o.grams === was.grams);
       // If the option you're on didn't survive the rebuild, leave the picker
       // alone. Silently landing you on a different portion is worse than
@@ -7989,6 +8165,7 @@ function openMoved(){
       '<input id="wkIn" placeholder="250, or ‘45 min bike ride’" autocomplete="off" enterkeyhint="done" aria-label="Add a workout">'+
       '<button class="cta inl" id="wkGo">Add</button></div>'+
     '<div id="wkEst"></div>'+
+    '<div class="chips" id="wkAgain" style="margin-top:12px"></div>'+
     (!health ? '<p class="note" style="margin-top:14px">To fill the tracker number from Apple Health in one tap, add your Shortcut’s name under Settings → Active calories.</p>' : ''));
   if (health && isToday) document.getElementById('aeHealth').onclick = runHealthShortcut;
   const paint = ()=>{
@@ -8027,7 +8204,7 @@ function openMoved(){
     save(); render(); paint(); buzz(10);
     document.getElementById('wkIn').value = '';
     document.getElementById('wkEst').innerHTML = '';
-    toast('+'+cal.toLocaleString()+' moved', {label:'Undo', run(){
+    toast('+'+cal.toLocaleString()+' moved. He\u2019s worked up an appetite!', {label:'Undo', run(){
       const a = day(viewDate).moves || [], i = a.indexOf(m);
       if (i > -1){ bury(m, 'move'); a.splice(i, 1); save(); render(); paint(); }
     }});
@@ -8044,7 +8221,7 @@ function openMoved(){
     const out = document.getElementById('wkEst');
     out.innerHTML = '<span class="spin"></span>';
     try {
-      const j = await askClaude(workoutPrompt(v));
+      const j = localWorkout(v) || await askClaude(workoutPrompt(v));
       const cal = Math.round(+(j && j.calories));
       if (!isFinite(cal) || cal <= 0) throw new Error('No number came back.');
       if (!document.body.contains(out)) return;
@@ -8060,8 +8237,63 @@ function openMoved(){
     }
   };
   document.getElementById('wkGo').onclick = go;
+  recentWorkouts(4).forEach(m=>{
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.textContent = m.name+' \u00b7 '+(+m.cal||0).toLocaleString();
+    b.setAttribute('aria-label', 'Log again: '+b.textContent);
+    b.onclick = ()=>addMove(m.name, m.cal);
+    document.getElementById('wkAgain').appendChild(b);
+  });
   document.getElementById('wkIn').onkeydown = e=>{ if (e.key === 'Enter'){ e.preventDefault(); go(); } };
   paint();
+}
+/* ---------- workouts worked out here ----------
+   "45 min bike ride", "3 mile run", "5k": the common ones need no key, no
+   connection and no waiting. MET values from the Compendium of Physical
+   Activities, less the 1 that resting already covers, since the base has it.
+   mph is for a distance with no time. Null when it isn't sure, and then
+   Claude gets asked as before. */
+const MOVES_KNOWN = [
+  [/\b(sprint|hiit|interval)/, 8], [/\bjump(ing)? ?rope|skipping\b/, 11],
+  [/\bjog/, 7, 5], [/\brun|\b(5|10)k\b/, 9.8, 6], [/\bhik/, 6, 2.5],
+  [/\b(dog ?walk|walk(ed|ing)? the dog)/, 3, 2.7], [/\b(brisk|fast|power) ?walk/, 4.3, 3.5], [/\bwalk/, 3.5, 3],
+  [/\b(spin|peloton)/, 8.5], [/\b(cycl|bik|bicycl)/, 7.5, 12.5], [/\bswim|\blaps\b/, 6], [/\brow(ing|er|ed)?\b/, 7],
+  [/\belliptical|cross ?trainer/, 5], [/\bstair/, 8.8], [/\b(yoga|stretch)/, 2.5], [/\bpilates/, 3],
+  [/\b(lift|weights?|strength|gym|squats?|deadlifts?|bench)/, 5], [/\b(crossfit|circuit|kettlebell)/, 7.5],
+  [/\bbasketball/, 6.5], [/\b(soccer|football)/, 7], [/\btennis/, 7.3], [/\bpickle ?ball/, 5], [/\bgolf/, 4.8],
+  [/\b(box|kickbox|martial|karate|judo|wrestl)/, 7.8], [/\bdanc/, 5], [/\b(mow|garden|yard ?work|rak)/, 4.5], [/\b(shovel)/, 5.5], [/\bski/, 6.5]
+];
+function localWorkout(text){
+  const v = String(text || '').toLowerCase().replace(/half an? hour/g, '30 min').replace(/\ban? hour and a half/g, '90 min').replace(/\ban hour/g, '60 min');
+  // Two activities, or a stated effort, is more than a table should guess at.
+  if (/,|\+|\bthen\b|\band\b|\b(easy|hard|light|vigorous|slow|intense|e-?bike)\b/.test(v)) return null;
+  const hits = MOVES_KNOWN.filter(m=>m[0].test(v));
+  if (!hits.length) return null;
+  const [, met, mph] = hits[0];
+  let hrs = 0, m;
+  if ((m = v.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hours?)\b/)) || (m = v.match(/(\d+)h(?=\d)/))) hrs += +m[1];
+  if ((m = v.match(/(\d+(?:\.\d+)?)\s*(?:m|min|mins|minutes?)\b/))) hrs += m[1]/60;
+  if (!hrs && (m = v.match(/\dh(\d+)\b/))) hrs += m[1]/60;
+  if (!hrs && mph){
+    if ((m = v.match(/(\d+(?:\.\d+)?)\s*(?:mi|miles?)\b/))) hrs = m[1]/mph;
+    else if ((m = v.match(/(\d+(?:\.\d+)?)\s*(?:k|km|kms|kilomet(?:er|re)s?)\b/))) hrs = m[1]*0.6214/mph;
+  }
+  if (!(hrs > 0) || hrs > 12) return null;
+  const cal = Math.round((met - 1)*(+S.settings.weightKg || 80)*hrs/5)*5;
+  const name = String(text).trim();
+  return cal > 0 ? {name: name.charAt(0).toUpperCase()+name.slice(1), calories: cal} : null;
+}
+/* The last few different workouts you typed in, newest first, to log again. */
+function recentWorkouts(limit){
+  const seen = new Map();
+  for (let i = 0; i < 60 && seen.size < limit; i++){
+    ((S.days[shiftKey(todayKey(), -i)] || {}).moves || []).slice().reverse().forEach(m=>{
+      const k = normName(m.name);
+      if (k && k !== 'workout' && !seen.has(k) && seen.size < limit) seen.set(k, m);
+    });
+  }
+  return [...seen.values()];
 }
 function workoutPrompt(desc){
   const s = S.settings;
