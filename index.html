@@ -3495,21 +3495,27 @@ function ladSVG(d, mini){
     'L'+f(hip)+','+f(hipY+4)+'Q'+f(waist+b*7)+','+f(shY+torso*0.92)+' '+f(waist)+','+f(shY+torso*0.76)+
     'Q'+f(chest+mix(0,7,buff))+','+f(shY+torso*0.34)+' '+f(sh)+','+f(shY+3)+'Q'+f(sh*0.72)+','+f(shY-trap*0.3)+' '+f(neckW)+','+f(shY-trap)+
     'L'+f(neckW)+','+f(headBase-6)+'Z';
-  const pecY = shY + torso*0.4, abs = cut*(1 - b);
-  const chestLines = both(
-    crease('M1,'+f(pecY-1)+'Q'+f(chest*0.42)+','+f(pecY+8)+' '+f(chest*0.86)+','+f(pecY-8), cut, 3)+
-    crease('M'+f(waist*0.22)+','+f(shY+torso*0.6)+'h'+f(waist*0.36), abs)+
-    crease('M'+f(waist*0.22)+','+f(shY+torso*0.74)+'h'+f(waist*0.34), abs)+
-    crease('M'+f(chest*0.74)+','+f(shY+torso*0.52)+'l-5,5m3,4l-5,5', abs*0.8)+
-    crease('M3,'+f(shY-1)+'L'+f(sh*0.62)+','+f(shY+1), cut*0.8))+
-    crease('M0,'+f(shY+8)+'V'+f(pecY), cut)+crease('M0,'+f(pecY+6)+'V'+f(hipY-9), abs)+
-    (mini ? '' : both('<circle cx="'+f(chest*0.55)+'" cy="'+f(pecY-6)+'" r="'+f(mix(1, 2.2, buff))+'" fill="'+SHADE+'"/>'));
-  const belly = b > 0.02 ? '<ellipse cx="0" cy="'+f(shY+torso*0.76)+'" rx="'+f(waist+3)+'" ry="'+f(12+12*b)+'" fill="'+SKIN+'"/>'+
-    crease('M'+f(-waist*0.7)+','+f(hipY-9)+'Q0,'+f(hipY+5)+' '+f(waist*0.7)+','+f(hipY-9), b)+
-    crease('M-2,'+f(shY+torso*0.8)+'h4', 1, 4) : '';
+  /* ---- the toga: a tunic over the whole chest, and a cloth from one
+     shoulder to the other hip. The Claude widget draws the same one. ---- */
+  const pt = (x, y) => f(x)+','+f(y);
+  const collar = 'M'+pt(-neckW, shY-trap)+'Q'+pt(0, shY+torso*0.3)+' '+pt(neckW, shY-trap);
+  const tunic = collar+'Q'+pt(sh*0.72, shY-trap*0.3)+' '+pt(sh, shY+3)+
+    'Q'+pt(chest+mix(0,7,buff), shY+torso*0.34)+' '+pt(waist, shY+torso*0.76)+'Q'+pt(waist+b*7, shY+torso*0.92)+' '+pt(hip, hipY+4)+
+    'L'+pt(-hip, hipY+4)+'Q'+pt(-waist-b*7, shY+torso*0.92)+' '+pt(-waist, shY+torso*0.76)+
+    'Q'+pt(-chest-mix(0,7,buff), shY+torso*0.34)+' '+pt(-sh, shY+3)+'Q'+pt(-sh*0.72, shY-trap*0.3)+' '+pt(-neckW, shY-trap)+'Z';
+  const hemline = 'M'+pt(neckW, shY-trap)+'Q'+pt(chest*0.1, shY+torso*0.42)+' '+pt(-waist-b*2, shY+torso*0.7);
+  const drape = hemline+'Q'+pt(-waist-b*7, shY+torso*0.92)+' '+pt(-hip, hipY+4)+'Q'+pt(chest*0.55, shY+torso*0.82)+' '+pt(sh*0.97, shY+4)+
+    'Q'+pt(sh*0.72, shY-trap*0.3)+' '+pt(neckW, shY-trap)+'Z';
+  const fold = (u, end) => 'M'+pt(mix(neckW, sh, u), shY+5)+'Q'+pt(chest*mix(0.1, 0.5, u), shY+torso*mix(0.46, 0.8, u))+' '+pt(-waist*0.8, shY+torso*end);
+  const thread = (path, color, w) => '<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="'+w+'" stroke-linecap="round"/>';
+  const toga = '<path d="'+tunic+'" fill="#FFF8EA"/>'+
+    (b > 0.02 ? '<ellipse cx="0" cy="'+f(shY+torso*0.76)+'" rx="'+f(waist+3)+'" ry="'+f(12+12*b)+'" fill="#FFF8EA"/>' : '')+
+    (mini ? '<path d="'+drape+'" fill="#C4B188"/>'
+      : thread(collar, INK, 2.6)+thread(drape, INK, 5)+'<path d="'+drape+'" fill="#EBDDBD"/>'+
+        thread(fold(0.35, 0.82)+fold(0.7, 0.93), '#C4B188', 2.4)+thread(hemline, '#C8502F', 4.2));
 
   /* ---- the skirt ---- */
-  const beltY = hipY - mix(4, 8, up), hem = hipY + leg*0.36, hemW = Math.max(hip, hx + th) + mix(3, 10, buff);
+  const beltY = hipY - mix(4, 8, up), hem = hipY + leg*0.46, hemW = Math.max(hip, hx + th) + mix(3, 10, buff);
   const skirt = inked('M'+f(-hip-1)+','+f(beltY)+'Q'+f(-hemW)+','+f(mix(beltY,hem,0.4))+' '+f(-hemW)+','+f(hem)+'Q'+f(-hemW*0.5)+','+f(hem+5)+' 0,'+f(hem+1)+'Q'+f(hemW*0.5)+','+f(hem+5)+' '+f(hemW)+','+f(hem)+'Q'+f(hemW)+','+f(mix(beltY,hem,0.4))+' '+f(hip+1)+','+f(beltY)+'Z', '#FFF8EA')+
     (mini ? '' : both('<path d="M'+f(hip*0.35)+','+f(beltY+5)+'L'+f(hemW*0.42)+','+f(hem-2)+'M'+f(hip*0.72)+','+f(beltY+5)+'L'+f(hemW*0.76)+','+f(hem-3)+'" stroke="#CDBE9C" stroke-width="2" stroke-linecap="round"/>'))+
     inked('M'+f(-hip-2)+','+f(beltY-3)+'h'+f(2*hip+4)+'v'+f(mix(4, 8, up))+'h'+f(-2*hip-4)+'Z', '#F5B82E');
@@ -3577,7 +3583,7 @@ function ladSVG(d, mini){
   const GR = 58, sky = k > 0.01 ? globe(0, mix(-90, shY - 96, 1 - Math.pow(1 - k, 2)), GR) : '';
   const down = b > 0.05 ? globe(-74, FLOOR - 38, 40) : '';
 
-  return sky + down + legs + inked(body, SKIN) + chestLines + belly + skirt +
+  return sky + down + legs + inked(body, SKIN) + skirt + toga +
     (k > 0.3 ? head + arm : arm + head);
 }
 
