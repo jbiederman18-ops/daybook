@@ -1285,6 +1285,11 @@ body.locked .toast{bottom:calc(26px + var(--kb,0px) + env(safe-area-inset-bottom
    controls and not as two more tiles. Tiles fade out as they pass behind.
    --cb-combo flips with the mode: a cream pill on dark, a dark one on light. */
 :root[data-tiles][data-flat][data-theme="ring"][data-mode] .dock-in{padding-top:30px;background:linear-gradient(to bottom,color-mix(in srgb,var(--ground) 0%,transparent),var(--ground) 30px)}
+/* The bar hangs 2px below the screen and the paint under it overlaps by 2px:
+   Safari could round the two edges apart and let a line of tiles through. */
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .dock{bottom:-2px}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .dock::after{top:calc(100% - 2px)}
+:root[data-tiles][data-flat][data-theme="ring"][data-mode] .dock-in{padding-bottom:max(16px,calc(env(safe-area-inset-bottom,0px) - 4px))}
 :root[data-tiles][data-flat][data-theme="ring"][data-mode] .dock .logfield{border-radius:99px;padding:0 18px;background:var(--cb-combo)}
 :root[data-tiles][data-flat][data-theme="ring"][data-mode] .dock .logfield svg,:root[data-tiles][data-flat][data-theme="ring"][data-mode] .dock .logfield span{color:var(--cb-combo-ink)}
 :root[data-tiles][data-flat][data-theme="ring"][data-mode] .dock .camera{border-radius:50%}
@@ -3464,7 +3469,8 @@ function renderLad(ate, tgt){
     host.id = 'lad'; host.className = 'lad'; host.type = 'button';
     host.innerHTML = '<svg viewBox="-120 0 240 364" aria-hidden="true"><g class="ladsun"></g>'+
       '<path d="M-92,318H92L86,328H-86Z" fill="#FFF8EA" stroke="#0F2740" stroke-width="3" stroke-linejoin="round"/>'+
-      '<path d="M-80,328H80V362H-80Z" fill="#E9DFC8" stroke="#0F2740" stroke-width="3" stroke-linejoin="round"/>'+
+      /* Runs on past the bottom, where .hl clips it, so no sky shows under it. */
+      '<path d="M-80,328H80V376H-80Z" fill="#E9DFC8" stroke="#0F2740" stroke-width="3" stroke-linejoin="round"/>'+
       '<g class="ladbod"></g><g class="ladbite" visibility="hidden">'+LAD_BITE+'</g><text class="ladrank" x="0" y="351" text-anchor="middle"></text></svg>';
     host.onclick = ()=>{
       if (tapeCalm()) return;
