@@ -59,7 +59,8 @@
  * GET /widget?tz=America/Los_Angeles answers in JSON with today's calories and
  * protein, the last seven days, and the foods you eat most (`picks`, which the
  * app works out and sends along each time it syncs).
- * POST /widget/feed {"k": "..."} logs one of those picks, and POST /widget/undo
+ * POST /widget/feed {"k": "..."} logs one of those picks (a saved meal goes in
+ * as each of its foods), and POST /widget/undo
  * {"id": "..."} takes back something the widget logged in the last hour.
  * None of them takes a token, because a widget's code is no place for one. So
  * anyone who knows the address can see those numbers and foods, and can log a
@@ -69,8 +70,8 @@
 
 const DEFAULT_MODEL = 'claude-haiku-4-5-20251001';
 // Shown on the "running" page, so you can tell which code Cloudflare is serving.
-const VERSION = '2026-12-22 widget-2';
-// The most the widget can log in any 24 hours, undone ones included.
+const VERSION = '2026-12-22 widget-3';
+// The most taps the widget can log in any 24 hours, undone ones included.
 const FEED_CAP = 40;
 
 const CORS = {
@@ -446,6 +447,9 @@ function json(body, status) {
   });
 }
 
+/* 'widget-' and a uuid name one tap; a meal's foods add '-0', '-1' and so on. */
+const tapOf = id => id.slice(0, 43);
+
 /* A tap on the widget. Only a key comes in; the food itself is read from the
    app's own list, so nothing sent here can put words or numbers in the log.
    Entries go in without a date, as Siri's do, and the app files them. */
@@ -466,18 +470,24 @@ async function widgetWrite(env, feeding, b) {
       const pick = Object.values(picks || {}).find(p => p && p.k === String(b.k || ''));
       // The list moved on since the widget last looked: send the new one back.
       if (!pick) return widgetData(env, b.tz, { fed: null });
-      if (Object.keys(recent || {}).filter(id => id.startsWith('widget-')).length >= FEED_CAP) {
+      if (new Set(Object.keys(recent || {}).filter(id => id.startsWith('widget-')).map(tapOf)).size >= FEED_CAP) {
         return json({ error: 'That’s all the widget can log today. Use Daybook.' }, 429);
       }
-      const id = 'widget-' + crypto.randomUUID(), { k, art, ...food } = pick;
-      patch[id] = { ...food, id, deleted: 0, updated: { '.sv': 'timestamp' } };
+      const id = 'widget-' + crypto.randomUUID(), { k, art, items, ...food } = pick;
+      const foods = items ? Object.values(items).filter(f => f && f.name) : [food];
+      foods.forEach((f, i) => {
+        const fid = items ? id + '-' + i : id;
+        patch[fid] = { ...f, id: fid, deleted: 0, updated: { '.sv': 'timestamp' } };
+      });
       fed = { id, name: pick.name, cal: pick.cal };
     } else {
       const id = String(b.id || '');
       if (!/^widget-[0-9a-f-]{36}$/.test(id)) return json({ error: 'Not something the widget logged.' }, 400);
-      const e = await read('/entries/' + id + '.json');
-      if (!e || !(Number(e.updated) > now - 3600000)) return json({ error: 'Too late to undo here. Use Daybook.' }, 410);
-      patch[id] = { ...e, deleted: 1, updated: { '.sv': 'timestamp' } };
+      const recent = await read('/entries.json?orderBy=%22updated%22&startAt=' + (now - 3600000));
+      for (const [key, e] of Object.entries(recent || {})) {
+        if (e && tapOf(key) === id) patch[key] = { ...e, deleted: 1, updated: { '.sv': 'timestamp' } };
+      }
+      if (!Object.keys(patch).length) return json({ error: 'Too late to undo here. Use Daybook.' }, 410);
     }
     const r = await fbFetch(env, '/entries.json', {
       method: 'PATCH',

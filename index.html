@@ -9906,8 +9906,10 @@ const foodArt = name => FOOD_ART[foodKind(name)];
 
 /* ---- the plates on the Claude widget ----
    The foods logged on the most days in the last 30, newer days counting more,
-   each at its usual portion. Unlike the home screen's plates, a food that's
-   part of a combo still counts: this is simply what he eats most. They ride
+   each at its usual portion. A saved meal logged whole counts as itself, not as
+   its foods, and gets one plate that feeds him all of it; a second banana on
+   top of the shake is still a banana. Groups that were only spotted, never
+   saved, count as separate foods. They ride
    along in the summary on every push, drawing included, and the worker hands
    them to the widget and logs from them. The widget has no room for names, so
    a second food with the same drawing gives way to the next one, and so does
@@ -9918,25 +9920,51 @@ function widgetPicks(){
     recentFoods(currentMeal().id, 1);                    // refreshes recentCache
     const refs = new Map((recentCache || []).map(r=>[r.key, r]));
     const today = todayKey(), cut = shiftKey(today, -(PICK_DAYS - 1)), names = new Map();
+    const meals = S.combos.map(c=>({c, names:[...new Set((c.items || []).map(i=>normName(i.name)))]}))
+      .filter(m=>m.names.length > 1 && comboCal(m.c) > 0)
+      .sort((a, b)=>b.names.length - a.names.length);          // the biggest gets first claim
+    const count = (n, k, extra)=>{
+      let r = names.get(n);
+      if (!r){ r = {days:new Set(), score:0, last:'', variants:new Map(), ...extra}; names.set(n, r); }
+      if (!r.days.has(k)){ r.days.add(k); r.score += Math.pow(0.5, daysBetween(k, today) / RECENT_HALFLIFE); }
+      r.last = k;
+      return r;
+    };
     Object.keys(S.days).sort().forEach(k=>{
       if (k < cut || k > today) return;
-      MEALS.forEach(m=>((S.days[k].meals || {})[m.id] || []).forEach(e=>{
-        if (!e || !e.name || !(+e.cal > 0)) return;
-        const n = normName(e.name), fk = foodKey(e);
-        let r = names.get(n);
-        if (!r){ r = {days:new Set(), score:0, last:'', variants:new Map()}; names.set(n, r); }
-        if (!r.days.has(k)){ r.days.add(k); r.score += Math.pow(0.5, daysBetween(k, today) / RECENT_HALFLIFE); }
-        r.last = k;
-        const v = r.variants.get(fk) || {key:fk, n:0};
-        v.n++; v.last = k;
-        r.variants.set(fk, v);
-      }));
+      MEALS.forEach(m=>{
+        const left = ((S.days[k].meals || {})[m.id] || []).filter(e=>e && e.name);
+        meals.forEach(({c, names:ns})=>{
+          for (;;){
+            const had = ns.map(n=>left.find(e=>normName(e.name) === n));
+            if (had.some(e=>!e)) break;
+            had.forEach(e=>left.splice(left.indexOf(e), 1));
+            count('meal|'+c.id, k, {meal:c});
+          }
+        });
+        left.forEach(e=>{
+          if (!(+e.cal > 0)) return;
+          const fk = foodKey(e), r = count('food|'+normName(e.name), k);
+          const v = r.variants.get(fk) || {key:fk, n:0};
+          v.n++; v.last = k;
+          r.variants.set(fk, v);
+        });
+      });
     });
     const drawn = new Set(), out = [];
     [...names.entries()].filter(([, r])=>r.days.size >= 2)
       .sort((a, b)=>b[1].score - a[1].score || (a[1].last < b[1].last ? 1 : a[1].last > b[1].last ? -1 : a[0] < b[0] ? -1 : 1))
       .forEach(([, r])=>{
         if (out.length >= WIDGET_PICKS) return;
+        if (r.meal){
+          const c = r.meal, art = mealArt(c.items);
+          if (drawn.has(art)) return;
+          drawn.add(art);
+          out.push({k:shortHash('meal|'+c.id), name:c.name, cal:Math.round(comboCal(c)), art:artLayers(art),
+            items:c.items.map(i=>{ const g = Math.round(gramsOf(i)); return {name:i.name, cal:Math.round(+i.cal||0), portion:i.portion||'', src:i.src||'',
+              ...(g > 0 ? {g} : {}), ...brandOf(i), ...macCopy(i)}; })});
+          return;
+        }
         const v = [...r.variants.values()].sort((a, b)=>b.n - a.n || (a.last < b.last ? 1 : -1))[0];
         const f = refs.get(v.key), kind = f && foodKind(f.name);
         if (!f || drawn.has(kind)) return;
@@ -9946,6 +9974,14 @@ function widgetPicks(){
       });
     return out;
   } catch(e){ return []; }      // never worth losing a push over
+}
+/* A saved meal's plate: its two biggest foods side by side, so two meals can
+   be told apart. The picnic basket if they'd both be the same drawing. */
+function mealArt(items){
+  const kinds = [...new Set(items.slice().sort((a, b)=>(+b.cal||0) - (+a.cal||0)).map(i=>foodKind(i.name)))];
+  if (kinds.length < 2) return FOOD_ART.combo;
+  const at = (x, y, k)=>'<g transform="translate('+x+' '+y+') scale(.74)">'+FOOD_ART[k]+'</g>';
+  return at(12, -3, kinds[1])+at(-12, 3, kinds[0]);
 }
 const picksSig = list => list.map(p=>p.k+shortHash(JSON.stringify(p))).join(' ');
 function shortHash(s){
