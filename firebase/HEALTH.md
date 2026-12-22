@@ -26,9 +26,11 @@ Resting energy replaces the height-and-weight formula once three days have arriv
 
 In the Shortcuts app, edit "Daybook Moved". Above **Get Contents of URL**, add:
 
-1. **Find Health Samples** where Type is *Active Energy* and Start Date is *yesterday*, Group By *Day*.
-   Then **Calculate Statistics** -> *Sum*. That's `yesterday_active`.
-2. The same again with Type *Resting Energy*. That's `yesterday_resting`.
+1. **Find Health Samples** where Type is *Active Energy* and Start Date *is in the last 2 days*.
+   Group By *Day*, Sort by *Start Date*, Order *Latest First*, Limit off.
+   That gives one total per day: today first, then yesterday.
+   Then **Get Item from List** -> *Item At Index* -> 2. Its **Value** is `yesterday_active`.
+2. The same two actions again with Type *Resting Energy*. That's `yesterday_resting`.
 3. **Find Health Samples** where Type is *Weight*, sorted by Start Date, *Latest First*, Limit 1.
    Its **Value** is the weight. Its **Start Date**, through **Format Date** (custom, `yyyy-MM-dd`), is `weight_date`.
 4. Add each as a field in the JSON body of **Get Contents of URL**.
