@@ -1757,6 +1757,49 @@ body.dayopen .dayscrim{opacity:1;pointer-events:auto}
 .fpv.over b,.fpv.over span:last-child{color:#FFB9A6}
 :root[data-tiles][data-flat][data-theme="ring"][data-mode] .sheet-head:has(.fpv:not([hidden])){flex-wrap:wrap}
 @media (prefers-reduced-motion:reduce){.sc-jar rect,.dayp,.dayscrim,.fpv div i,.sc-plate>svg{transition:none!important}}
+/* ============================================================
+   WesMode
+   A toddler's game over the top of everything: big things to press, and the
+   lad eats them and grows. Nothing in it reaches the log.
+   ============================================================ */
+body.wes{overflow:hidden}
+body.wes .wrap,body.wes .dock,body.wes .sheet,body.wes .scrim,body.wes .toast{visibility:hidden}
+.wes{position:fixed;inset:0 0 calc(-1*var(--vgap,0px));z-index:200;display:flex;flex-direction:column;overflow:hidden;background:#0F2740;color:#FFF8EA;font-family:Rubik,system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.wes[hidden]{display:none}
+.wes button{-webkit-appearance:none;appearance:none;touch-action:none;-webkit-touch-callout:none}
+.wes button:focus-visible{outline:3px solid #F5B82E;outline-offset:2px}
+.wes-top{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.wes-bar{position:relative;z-index:3;flex:none;display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top,0px)) 12px 0}
+.wes-word{flex:1;min-width:0;text-align:center;font:400 34px/1.05 'Lilita One',Rubik,sans-serif;min-height:60px;display:grid;place-items:center;text-shadow:0 3px 0 #0F2740}
+.wes-word.one{font-size:60px}
+.wes-word.pop{animation:wespop .35s ease-out 1}
+@keyframes wespop{0%{transform:scale(.5)}60%{transform:scale(1.15)}100%{transform:none}}
+.wes-ic{position:relative;flex:none;width:52px;height:52px;border-radius:50%;background:rgba(15,39,64,.62);display:grid;place-items:center}
+.wes-ic .ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.wes-ic .ring circle{fill:none;stroke:#F5B82E;stroke-width:5;stroke-dasharray:151;stroke-dashoffset:151}
+.wes-ic.held .ring circle{stroke-dashoffset:0;transition:stroke-dashoffset 1.5s linear}
+.wes-tip{position:absolute;left:12px;top:100%;margin-top:4px;padding:5px 10px;border-radius:9px;background:#0F2740;font-size:13px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}
+.wes-tip.on{opacity:1}
+.wes-stage{position:relative;flex:1;min-height:0}
+.wes-stage .lad{left:0;right:0;bottom:0;width:100%;height:min(100%,680px)}
+.wes-plinth{position:relative;flex:none;width:240px;height:24px;margin:0 auto;box-sizing:border-box;background:#FFF8EA;border:3px solid #0F2740;border-bottom:0;border-radius:3px 3px 0 0}
+.wes-tray{position:relative;flex:none;background:#143F61;padding:10px 8px calc(10px + env(safe-area-inset-bottom,0px))}
+.wes-items{display:flex;flex-wrap:wrap;justify-content:center;align-content:space-around;max-width:520px;height:clamp(150px,32vh,270px);margin:0 auto}
+.wes-items button{flex:0 0 25%;height:33.33%;display:grid;place-items:center;transition:transform .12s}
+.wes-items.abc button{flex-basis:14.28%;height:25%}
+.wes-items button.hit{transform:scale(.82)}
+.wes-items svg{width:100%;height:100%;min-height:0;overflow:visible;pointer-events:none}
+.wes-tabs{display:flex;gap:8px;max-width:520px;margin:8px auto 0}
+.wes-tabs button{flex:1;height:56px;border-radius:16px;border:3px solid #0F2740;background:#FFF8EA;color:#0F2740;font:400 24px/1 'Lilita One',Rubik,sans-serif;display:grid;place-items:center}
+.wes-tabs svg{width:48px;height:44px}
+.wes-tabs [aria-pressed=true]{background:#F5B82E}
+@media (orientation:landscape) and (max-height:520px){
+  .wes{flex-direction:row}
+  .wes-tray{width:50%;box-sizing:border-box;display:flex;flex-direction:column;padding-right:calc(8px + env(safe-area-inset-right,0px));padding-top:calc(10px + env(safe-area-inset-top,0px))}
+  .wes-items{flex:1;width:100%;height:auto;min-height:0}
+  .wes-tabs{width:100%}.wes-tabs button{height:46px}
+}
+@media (prefers-reduced-motion:reduce){.wes-word.pop{animation:none}.wes-items button{transition:none}}
 </style>
 </head>
 <body>
@@ -1829,6 +1872,24 @@ body.dayopen .dayscrim{opacity:1;pointer-events:auto}
   <div class="sheet-in" id="sheetBody"></div>
 </div>
 <div class="toast" id="toast"></div>
+
+<div class="wes" id="wes" role="dialog" aria-modal="true" aria-label="WesMode" hidden>
+  <div class="wes-top" id="wesTop">
+    <svg class="sc-land" id="wesLand" viewBox="0 0 390 560" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+    <div class="wes-bar">
+      <button class="wes-ic" id="wesExit" aria-label="Hold to leave WesMode"><svg class="ring" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div class="wes-word" id="wesWord"></div>
+      <button class="wes-ic" id="wesMute"></button>
+      <div class="wes-tip" id="wesTip" aria-hidden="true">Hold to leave</div>
+    </div>
+    <div class="wes-stage" id="wesStage"></div>
+    <div class="wes-plinth"></div>
+  </div>
+  <div class="wes-tray">
+    <div class="wes-items" id="wesItems" role="group" aria-label="Things to feed him"></div>
+    <div class="wes-tabs" id="wesTabs"></div>
+  </div>
+</div>
 <input id="kbProxy" class="kbproxy" aria-hidden="true" tabindex="-1" autocomplete="off" autocorrect="off" enterkeyhint="search">
 
 <script>
@@ -3639,8 +3700,8 @@ function ladDraw(el, html){
   }));
   el.__attrs = attrs;
 }
-function ladPaint(d){
-  const host = document.getElementById('lad');
+function ladPaint(d, host){
+  host = host || document.getElementById('lad');
   if (!host) return;
   const y = 318 - 24 - 76*d.g;
   let rays = '';
@@ -9019,6 +9080,8 @@ function openSettings(advanced){
       '<div class="field"><label>Weight (kg)</label><input id="wt" type="number" inputmode="decimal" step="0.1" value="'+(Math.round(s.weightKg*10)/10)+'"></div></div>';
 
   openSheet(sheetHead('Settings')+
+    '<button class="cta" id="wesGo">Play WesMode</button>'+
+    '<p class="note" style="margin-bottom:20px">A game for little ones: feed the lad food, letters and numbers and watch him grow. None of it is logged. To leave, hold the \u2715 for a second and a half.</p>'+
     '<div class="divider" style="border:none;margin:0"><h3 style="margin-top:0">You</h3></div>'+
     '<div class="chips"><button class="chip'+(imp?' on':'')+'" id="uImp">Feet &amp; pounds</button>'+
       '<button class="chip'+(!imp?' on':'')+'" id="uMet">Centimetres &amp; kilos</button></div>'+
@@ -9113,6 +9176,10 @@ function openSettings(advanced){
     '</details>'+
     '<div class="stickysave"><button class="cta" id="saveSet">Save settings</button></div>');
 
+  document.getElementById('wesGo').onclick = ()=>{
+    closeSheet();     // may stop to ask about unsaved settings
+    if (!document.getElementById('sheet').classList.contains('open')) wesOpen(0);
+  };
   document.getElementById('advBox').ontoggle = e=>{ advOpen = e.currentTarget.open; };
 
   // A stray tap on the backdrop used to discard everything typed here.
@@ -10106,21 +10173,28 @@ function paintSky(){
   const key = Math.round(h*12)+'|'+Math.round(high);
   if (host.dataset.key === key) return;
   host.dataset.key = key;
+  const sky = skyArt(h, high);
+  scEl('scTop').style.background = sky.back;
+  host.innerHTML = sky.art;
+}
+/* high: how near the top the sun gets at noon, in the picture's units. */
+function skyArt(h, high){
   let i = 0;
   while (i < SKY.length - 1 && h >= SKY[i+1][0]) i++;
   const a = SKY[i], b = SKY[Math.min(i+1, SKY.length-1)], k = h < a[0] || a === b ? 0 : (h - a[0])/(b[0] - a[0]);
   const rgb = (x, n) => parseInt(x.substr(1 + 2*n, 2), 16);
   const c = n => 'rgb('+[0,1,2].map(m=>Math.round(rgb(a[n], m)*(1-k) + rgb(b[n], m)*k)).join(',')+')';
-  scEl('scTop').style.background = 'linear-gradient('+c(1)+','+c(2)+' 45%,'+c(3)+' 85%)';
+  const back = 'linear-gradient('+c(1)+','+c(2)+' 45%,'+c(3)+' 85%)';
   const up = (h - 6)/14, day = up > 0.01 && up < 0.99;
   const orb = day
     ? '<circle cx="'+(130 + 225*up).toFixed(0)+'" cy="'+(400 - (400 - high)*Math.sin(Math.PI*up)).toFixed(0)+'" r="42" fill="#F5B82E"/>'
     : '<g transform="translate(0 '+(high - 232).toFixed(0)+')"><path d="M322,214a26,26 0 1 0 22,38a21,21 0 1 1 -22,-38Z" fill="#FFF8EA"/><g fill="#FFF8EA"><circle cx="150" cy="222" r="1.8"/><circle cx="262" cy="196" r="1.6"/><circle cx="286" cy="262" r="1.6"/><circle cx="366" cy="190" r="1.8"/><circle cx="136" cy="286" r="1.5"/></g></g>';
-  host.innerHTML = orb+
+  const art = orb+
     '<path d="M0,460L48,402L78,426L142,336L176,376L206,352L262,422L306,378L390,460V560H0Z" fill="'+c(4)+'"/>'+
     '<path d="M142,336L122,364L136,372L146,362L158,374L176,376Z" fill="#FFF8EA" opacity=".55"/>'+
     '<path d="M0,482Q70,450 150,480T300,476T390,466V560H0Z" fill="'+c(5)+'"/>'+
     '<g fill="#F4EBD8" stroke="#0F2740" stroke-width="2.5" stroke-linejoin="round"><path d="M320,474L348,458L376,474Z"/><path d="M323,474H373V480H323Z"/><path d="M326,480H332V500H326ZM338,480H344V500H338ZM352,480H358V500H352ZM364,480H370V500H364Z"/><path d="M320,500H376V506H320Z"/></g>';
+  return {back, art};
 }
 
 /* ---- seven lads: the date arrows and the week chart in one row ----
@@ -10381,11 +10455,231 @@ document.addEventListener('visibilitychange', ()=>{ if (!document.hidden) paintS
 document.addEventListener('keydown', e=>{ if (e.key !== 'Escape') return;
   if (sheetState || document.getElementById('sheet').classList.contains('open')) closeSheet(); else closeDay(); });
 
+/* ============================================================
+   WesMode
+   The lad as a toddler's game. He eats whatever is pressed, grows a little
+   each time, holds up the world, gets a round belly, then burps and is wee
+   again. It keeps its own count and never calls save() or touches S, so
+   nothing here can reach the log or sync.
+   ============================================================ */
+const WES_KEY = 'daybook-wes';
+const WES_GROWN = 20, WES_FULL = 25, WES_BURP = 28;   // bites to the world, to a belly, to the burp
+const WES_FOODS = [['apple','Apple'],['banana','Banana'],['strawberry','Strawberry'],['watermelon','Watermelon'],
+  ['carrot','Carrot'],['broccoli','Broccoli'],['corn','Corn'],['cheese','Cheese'],
+  ['egg','Egg'],['pizza','Pizza'],['cookie','Cookie'],['milk','Milk']];
+const WES_INKS = ['#E5533D','#F5B82E','#8FBF5A','#4FA9D6','#F28F22','#B27CC9'];
+const wesGlyph = (t, i) => '<text x="0" y="17" text-anchor="middle" font-family="\'Lilita One\',Rubik,sans-serif" font-size="'+(t.length > 1 ? 42 : 50)+
+  '" fill="'+WES_INKS[i % WES_INKS.length]+'" stroke="#0F2740" stroke-width="7" stroke-linejoin="round" paint-order="stroke">'+t+'</text>';
+const WES_TRAYS = {
+  food: WES_FOODS.map(([k, name])=>({word:name, art:FOOD_ART[k]})),
+  abc: [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((c, i)=>({word:c, art:wesGlyph(c, i), glyph:true})),
+  num: Array.from({length:11}, (_, i)=>({word:String(i), art:wesGlyph(String(i), i), glyph:true}))
+};
+const wes = {on:false, n:0, tab:'food', mute:false, cur:{g:0, k:0, b:0}, bites:[], burp:0, raf:0, last:0, heard:false, said:''};
+
+function wesSaved(){
+  try { const o = JSON.parse(localStorage.getItem(WES_KEY)) || {}; return {on:!!o.on, n:scClamp(Math.floor(+o.n) || 0, 0, WES_BURP - 1), mute:!!o.mute}; }
+  catch(e){ return {on:false, n:0, mute:false}; }
+}
+function wesKeep(){ try { localStorage.setItem(WES_KEY, JSON.stringify({on:wes.on, n:wes.n, mute:wes.mute})); } catch(e){} }
+
+const wesDials = n => ({g:Math.min(1, n/WES_GROWN), k:n >= WES_GROWN && n < WES_FULL ? 1 : 0,
+  b:n >= WES_FULL ? (n - WES_FULL + 1)/(WES_BURP - WES_FULL) : 0});
+
+/* Says it out loud. next: wait for what's being said instead of cutting in. */
+function wesSay(text, next){
+  wes.said = text;
+  if (wes.mute || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+  try {
+    if (!next && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = /^en/i.test(navigator.language || '') ? navigator.language : 'en-US';
+    u.rate = 0.9; u.pitch = 1.25;
+    u.onstart = ()=>{ wes.heard = true; };
+    speechSynthesis.speak(u);
+  } catch(e){}
+}
+function wesShow(text){
+  const w = scEl('wesWord');
+  w.textContent = text;
+  w.classList.toggle('one', text.length < 3);
+  w.classList.remove('pop'); void w.offsetWidth; w.classList.add('pop');
+}
+function wesHop(){
+  const h = scEl('wesLad');
+  h.classList.remove('hop'); void h.offsetWidth; h.classList.add('hop');
+}
+
+function wesTray(){
+  const host = scEl('wesItems');
+  host.className = 'wes-items '+wes.tab;
+  host.innerHTML = WES_TRAYS[wes.tab].map((x, i)=>'<button data-i="'+i+'" aria-label="Feed him '+x.word+'"><svg viewBox="'+
+    (x.glyph ? '-26 -25 52 50' : '-33 -31 66 60')+'" aria-hidden="true">'+x.art+'</svg></button>').join('');
+  scEl('wesTabs').innerHTML = [['food','<svg viewBox="-33 -31 66 60" aria-hidden="true">'+FOOD_ART.apple+'</svg>','Food'],['abc','ABC','Letters'],['num','123','Numbers']]
+    .map(([k, face, label])=>'<button data-tab="'+k+'" aria-label="'+label+'" aria-pressed="'+(k === wes.tab)+'">'+face+'</button>').join('');
+}
+function wesMuteFace(){
+  const b = scEl('wesMute');
+  b.setAttribute('aria-label', wes.mute ? 'Turn the voice on' : 'Turn the voice off');
+  b.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5Z" fill="currentColor"/>'+
+    (wes.mute ? '<path d="M16 9.5l5 5M21 9.5l-5 5"/>' : '<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>')+'</svg>';
+}
+
+/* One press, one bite. It leaves from the button and heads for his mouth. */
+function wesFeed(item, btn){
+  if (!wes.on || wes.bites.length > 11) return;
+  buzz(8);
+  wesShow(item.word); wesSay(item.word);
+  if (tapeCalm()){ wesAte(); return; }
+  const svg = scEl('wesLad').firstElementChild, box = svg.getBoundingClientRect(), s = Math.min(box.width/240, box.height/318) || 1;
+  const r = btn && btn.getBoundingClientRect();
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.innerHTML = item.art;
+  svg.querySelector('.ladbite').appendChild(g);
+  wes.bites.push({g, t:0, spin:!item.glyph,
+    x:r ? (r.left + r.width/2 - box.left - box.width/2)/s : 0,
+    y:r ? 318 - (box.bottom - r.top - r.height/2)/s : 480});
+  wesRun();
+}
+function wesAte(){
+  wes.n++;
+  if (wes.n >= WES_BURP){
+    wes.n = 0; wes.burp = tapeCalm() ? 0 : 900;
+    wesShow('BURP!'); wesSay('Burp! Excuse me!', true); buzz(60);
+  } else if (wes.n === WES_GROWN){ wesShow('So big!'); wesSay('Wow! So big and strong!', true); buzz(40); }
+  else if (wes.n === WES_FULL) wesSay('My tummy is so full!', true);
+  wesKeep(); wesHop(); wesRun();
+}
+function wesRun(){
+  if (wes.raf || !wes.on) return;
+  wes.last = 0;
+  wes.raf = requestAnimationFrame(wesStep);
+}
+function wesStep(now){
+  wes.raf = 0;
+  if (!wes.on) return;
+  const dt = wes.last ? Math.min(40, now - wes.last) : 16, c = wes.cur;
+  wes.last = now;
+  const mouthY = ladMouthY(c.g) + 4;
+  let open = 0;
+  wes.bites = wes.bites.filter(b=>{
+    b.t += dt/650;
+    if (b.t >= 1){ b.g.remove(); wesAte(); return false; }
+    const t = b.t;
+    /* Letters stay the right way up so they can be read on the way in. */
+    b.g.setAttribute('transform', 'translate('+(b.x*(1 - t)).toFixed(1)+' '+(b.y + (mouthY - b.y)*t - 70*Math.sin(t*Math.PI)).toFixed(1)+
+      ') rotate('+(b.spin ? t*360 : 14*Math.sin(t*Math.PI*3)).toFixed(0)+') scale('+(1.3 - 0.95*t*t*t).toFixed(2)+')');
+    open = Math.max(open, Math.min(1, t/0.35));
+    return true;
+  });
+  if (wes.burp > 0){ wes.burp -= dt; open = 1; }
+  const to = wes.burp > 0 ? c : wesDials(wes.n), ease = tapeCalm() ? 1 : 1 - Math.exp(-dt/240);
+  let moving = false;
+  ['g','k','b'].forEach(d=>{
+    c[d] = Math.abs(to[d] - c[d]) < 0.003 ? to[d] : c[d] + (to[d] - c[d])*ease;
+    if (c[d] !== to[d]) moving = true;
+  });
+  ladPaint({...c, m:open}, scEl('wesLad'));
+  if (moving || wes.bites.length || wes.burp > 0) wes.raf = requestAnimationFrame(wesStep);
+}
+
+function wesOpen(n){
+  if (wes.on) return;
+  closeDay();
+  if (!scEl('wesLad')){
+    const b = document.createElement('button');
+    b.id = 'wesLad'; b.className = 'lad'; b.type = 'button'; b.setAttribute('aria-label', 'The lad');
+    b.innerHTML = '<svg viewBox="-120 0 240 318" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><clipPath id="wesFloor"><rect x="-400" y="-300" width="800" height="618"/></clipPath><g clip-path="url(#wesFloor)"><g class="ladsun"></g></g>'+
+      '<g class="ladbod"></g><g class="ladbite"></g></svg>';
+    b.onclick = ()=>{ buzz(10); if (!tapeCalm()) wesHop(); wesShow('Hee hee!'); wesSay('Hee hee!'); };
+    scEl('wesStage').appendChild(b);
+    const sky = skyArt(14, 240);
+    scEl('wesTop').style.background = sky.back;
+    scEl('wesLand').innerHTML = sky.art;
+  }
+  Object.assign(wes, {on:true, n, tab:'food', mute:wesSaved().mute, cur:wesDials(n), bites:[], burp:0, heard:false});
+  scEl('wes').hidden = false;
+  document.body.classList.add('wes');
+  document.querySelector('.wrap').inert = scEl('dock').inert = true;
+  if (document.activeElement) document.activeElement.blur();
+  wesTray(); wesMuteFace(); wesKeep();
+  ladPaint(wes.cur, scEl('wesLad'));
+  wesShow('Feed me!'); wesSay('I\u2019m hungry! Feed me!');
+}
+function wesClose(){
+  if (!wes.on) return;
+  wes.on = false;
+  cancelAnimationFrame(wes.raf); wes.raf = 0;
+  scEl('wesLad').querySelector('.ladbite').innerHTML = '';
+  wes.bites = [];
+  try { speechSynthesis.cancel(); } catch(e){}
+  wesKeep();
+  scEl('wes').hidden = true;
+  document.body.classList.remove('wes');
+  document.querySelector('.wrap').inert = scEl('dock').inert = false;
+}
+
+{
+  const root = scEl('wes'), items = scEl('wesItems'), exit = scEl('wesExit');
+  /* Fed on the press, not the click: small fingers slide, and a slide would
+     cancel a click. A click with no pointer behind it is a screen reader. */
+  const press = b => { wesFeed(WES_TRAYS[wes.tab][+b.dataset.i], b); };
+  items.addEventListener('pointerdown', e=>{
+    const b = e.target.closest('button');
+    if (!b) return;
+    b.classList.add('hit'); setTimeout(()=>b.classList.remove('hit'), 140);
+    items.pressed = performance.now();
+    press(b);
+  });
+  items.addEventListener('click', e=>{
+    const b = e.target.closest('button');
+    if (b && performance.now() - (items.pressed || -1e9) > 1500) press(b);
+  });
+  scEl('wesTabs').addEventListener('pointerdown', e=>{ const b = e.target.closest('button'); if (b) wesTab(b.dataset.tab); });
+  scEl('wesTabs').addEventListener('click', e=>{ const b = e.target.closest('button'); if (b) wesTab(b.dataset.tab); });
+  const wesTab = k => {
+    if (k === wes.tab) return;
+    wes.tab = k;
+    wesTray();
+  };
+  /* A phone won't speak until a finger has lifted once, so if the first word
+     was swallowed, say it again then. */
+  root.addEventListener('pointerup', ()=>{ if (!wes.heard && wes.said) wesSay(wes.said); });
+  scEl('wesMute').onclick = ()=>{
+    wes.mute = !wes.mute;
+    if (wes.mute) try { speechSynthesis.cancel(); } catch(e){}
+    wesMuteFace(); wesKeep();
+  };
+
+  /* Leaving takes a hold, which small hands don't do by accident. */
+  let hold = 0, tip = 0;
+  const drop = ()=>{ clearTimeout(hold); exit.classList.remove('held'); };
+  const start = ()=>{
+    drop(); void exit.offsetWidth;
+    exit.classList.add('held');
+    scEl('wesTip').classList.add('on');
+    clearTimeout(tip); tip = setTimeout(()=>scEl('wesTip').classList.remove('on'), 2200);
+    hold = setTimeout(()=>{ drop(); wesClose(); }, 1500);
+  };
+  exit.addEventListener('pointerdown', start);
+  ['pointerup','pointercancel','pointerleave'].forEach(t=>exit.addEventListener(t, drop));
+  exit.addEventListener('keydown', e=>{ if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) start(); });
+  exit.addEventListener('keyup', drop);
+  root.addEventListener('contextmenu', e=>e.preventDefault());
+
+  /* A real keyboard feeds him too. */
+  document.addEventListener('keydown', e=>{
+    if (!wes.on || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toUpperCase(), hit = k.length === 1 && [...WES_TRAYS.abc, ...WES_TRAYS.num].find(x=>x.word === k);
+    if (hit) wesFeed(hit, null);
+  });
+}
+
 /* ---------- a newer version, already downloaded ---------- */
 function updateReady(){
   const go = ()=>{ flushNow(); location.reload(); };
-  // Not over a half-filled sheet: wait until it's closed, then offer.
-  if (sheetState || document.getElementById('sheet').classList.contains('open')){
+  // Not over a half-filled sheet, or a toddler's game: wait, then offer.
+  if (wes.on || sheetState || document.getElementById('sheet').classList.contains('open')){
     clearTimeout(updateReady.t);
     updateReady.t = setTimeout(updateReady, 4000);
     return;
@@ -10397,6 +10691,7 @@ function updateReady(){
 (async function(){
   await load();
   applyTheme();
+  const linked = location.search.length > 1;
   readURL();
   trackViewGap();
   trackKeyboard();
@@ -10422,7 +10717,11 @@ function updateReady(){
     });
     navigator.serviceWorker.register('sw.js').catch(()=>{});
   }
-  if (blankInstall()){
+  /* iOS may have dropped the app mid-game. Go back to the game rather than
+     leave a toddler on the real log, unless a link asked for something else. */
+  const game = wesSaved();
+  if (game.on && !linked) wesOpen(game.n);
+  else if (blankInstall()){
     /* A blank install is nearly always a reinstall: offer the code first. */
     setTimeout(()=>openSetupPaste(true), 500);
   }
