@@ -1782,6 +1782,8 @@ body.wes .wrap,body.wes .dock,body.wes .sheet,body.wes .scrim,body.wes .toast{vi
 .wes-tip.on{opacity:1}
 .wes-stage{position:relative;flex:1;min-height:0}
 .wes-stage .lad{left:0;right:0;bottom:0;width:100%;height:min(100%,680px)}
+.wes.whizz .wes-top{z-index:2}
+.wes.whizz .lad{pointer-events:none}
 .wes-plinth{position:relative;flex:none;width:240px;height:24px;margin:0 auto;box-sizing:border-box;background:#FFF8EA;border:3px solid #0F2740;border-bottom:0;border-radius:3px 3px 0 0}
 .wes-tray{position:relative;flex:none;background:#143F61;padding:10px 8px calc(10px + env(safe-area-inset-bottom,0px))}
 .wes-items{display:flex;flex-wrap:wrap;justify-content:center;align-content:space-around;max-width:520px;height:clamp(150px,32vh,270px);margin:0 auto}
@@ -3509,6 +3511,7 @@ function tapeMotion(left){
      k -- how far the globe has come down onto his shoulders, 0 to 1
      b -- belly, past the target, 0 to 1
    and one for the moment of eating: m -- how wide his maw is open.
+   (fly: WesMode's whizzing lad, who has let go of the world.)
    Nothing is stored: he is worked out from the day, so past days, synced
    devices and undo all agree without any extra data.
    ============================================================ */
@@ -3655,7 +3658,7 @@ function ladSVG(d, mini){
     '<g fill="#8FBF5A"><path d="M-8.2,-4.4C-6.6,-8 -2.6,-9.4 -1,-8.2C.4,-7 -2,-6 -1.6,-4.4C-1.2,-3 -3.6,-3 -4.2,-1.4C-4.8,0 -7,-.6 -8,-2Z"/><path d="M2.4,-6.4C4.6,-7.4 7.4,-5.4 8.4,-3C9,-1 8.8,1.6 7.6,1.4C6.4,1.2 6.4,-1 4.8,-1.4C3,-1.8 1,-4.8 2.4,-6.4Z"/><path d="M-5.6,1.6C-3.6,.8 -1.4,2.4 -1.8,4.2C-2.2,6 -3.6,7.8 -4.6,7.2C-6,6.2 -7.4,2.6 -5.6,1.6Z"/><path d="M3.4,4.4C5,3.8 6.6,4.2 6,5.6C5.4,7 3.6,8 2.8,7.2C2,6.4 2.4,4.8 3.4,4.4Z"/></g>'+
     '<path d="M-7,-3.6A8,8 0 0 1 -2.6,-7.5" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" opacity=".7"/></g>';
   const GR = 58, sky = k > 0.01 ? globe(0, mix(-90, shY - 96, 1 - Math.pow(1 - k, 2)), GR) : '';
-  const down = b > 0.05 ? globe(-74, FLOOR - 38, 40) : '';
+  const down = b > 0.05 && !d.fly ? globe(-74, FLOOR - 38, 40) : '';
 
   return sky + down + legs + inked(body, SKIN) + skirt + toga +
     (k > 0.3 ? head + arm : arm + head);
@@ -10458,12 +10461,13 @@ document.addEventListener('keydown', e=>{ if (e.key !== 'Escape') return;
 /* ============================================================
    WesMode
    The lad as a toddler's game. He eats whatever is pressed, grows a little
-   each time, holds up the world, gets a round belly, then burps and is wee
-   again. It keeps its own count and never calls save() or touches S, so
+   each time, holds up the world, gets a round belly, then lets go like a
+   balloon and whizzes round the screen until he's wee again. It keeps its own count and never calls save() or touches S, so
    nothing here can reach the log or sync.
    ============================================================ */
 const WES_KEY = 'daybook-wes';
-const WES_GROWN = 20, WES_FULL = 25, WES_BURP = 28;   // bites to the world, to a belly, to the burp
+const WES_GROWN = 20, WES_FULL = 25, WES_POP = 28;   // bites to the world, to a belly, to letting go
+const WES_PUFF = 500, WES_WHIZZ = 3400;                // ms holding his breath, then flying
 const WES_FOODS = [['apple','Apple'],['banana','Banana'],['strawberry','Strawberry'],['watermelon','Watermelon'],
   ['carrot','Carrot'],['broccoli','Broccoli'],['corn','Corn'],['cheese','Cheese'],
   ['egg','Egg'],['pizza','Pizza'],['cookie','Cookie'],['milk','Milk']];
@@ -10475,16 +10479,16 @@ const WES_TRAYS = {
   abc: [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((c, i)=>({word:c, art:wesGlyph(c, i), glyph:true})),
   num: Array.from({length:11}, (_, i)=>({word:String(i), art:wesGlyph(String(i), i), glyph:true}))
 };
-const wes = {on:false, n:0, tab:'food', mute:false, cur:{g:0, k:0, b:0}, bites:[], burp:0, raf:0, last:0, heard:false, said:''};
+const wes = {on:false, n:0, tab:'food', mute:false, cur:{g:0, k:0, b:0}, bites:[], puffs:[], fly:0, raf:0, last:0, heard:false, said:''};
 
 function wesSaved(){
-  try { const o = JSON.parse(localStorage.getItem(WES_KEY)) || {}; return {on:!!o.on, n:scClamp(Math.floor(+o.n) || 0, 0, WES_BURP - 1), mute:!!o.mute}; }
+  try { const o = JSON.parse(localStorage.getItem(WES_KEY)) || {}; return {on:!!o.on, n:scClamp(Math.floor(+o.n) || 0, 0, WES_POP - 1), mute:!!o.mute}; }
   catch(e){ return {on:false, n:0, mute:false}; }
 }
 function wesKeep(){ try { localStorage.setItem(WES_KEY, JSON.stringify({on:wes.on, n:wes.n, mute:wes.mute})); } catch(e){} }
 
 const wesDials = n => ({g:Math.min(1, n/WES_GROWN), k:n >= WES_GROWN && n < WES_FULL ? 1 : 0,
-  b:n >= WES_FULL ? (n - WES_FULL + 1)/(WES_BURP - WES_FULL) : 0});
+  b:n >= WES_FULL ? (n - WES_FULL + 1)/(WES_POP - WES_FULL) : 0});
 
 /* Says it out loud. next: wait for what's being said instead of cutting in. */
 function wesSay(text, next){
@@ -10527,7 +10531,7 @@ function wesMuteFace(){
 
 /* One press, one bite. It leaves from the button and heads for his mouth. */
 function wesFeed(item, btn){
-  if (!wes.on || wes.bites.length > 11) return;
+  if (!wes.on || wes.fly || wes.bites.length > 11) return;
   buzz(8);
   wesShow(item.word); wesSay(item.word);
   if (tapeCalm()){ wesAte(); return; }
@@ -10543,9 +10547,15 @@ function wesFeed(item, btn){
 }
 function wesAte(){
   wes.n++;
-  if (wes.n >= WES_BURP){
-    wes.n = 0; wes.burp = tapeCalm() ? 0 : 900;
-    wesShow('BURP!'); wesSay('Burp! Excuse me!', true); buzz(60);
+  if (wes.n >= WES_POP){
+    wes.n = 0;
+    wesShow('Wheee!');
+    if (tapeCalm()) wesSay('Wheee!', true);
+    else {
+      wes.fly = 1;
+      scEl('wes').classList.add('whizz');
+      wesSay('Uh oh!', true);
+    }
   } else if (wes.n === WES_GROWN){ wesShow('So big!'); wesSay('Wow! So big and strong!', true); buzz(40); }
   else if (wes.n === WES_FULL) wesSay('My tummy is so full!', true);
   wesKeep(); wesHop(); wesRun();
@@ -10564,7 +10574,7 @@ function wesStep(now){
   let open = 0;
   wes.bites = wes.bites.filter(b=>{
     b.t += dt/650;
-    if (b.t >= 1){ b.g.remove(); wesAte(); return false; }
+    if (b.t >= 1 || wes.fly){ b.g.remove(); if (!wes.fly) wesAte(); return false; }
     const t = b.t;
     /* Letters stay the right way up so they can be read on the way in. */
     b.g.setAttribute('transform', 'translate('+(b.x*(1 - t)).toFixed(1)+' '+(b.y + (mouthY - b.y)*t - 70*Math.sin(t*Math.PI)).toFixed(1)+
@@ -10572,15 +10582,109 @@ function wesStep(now){
     open = Math.max(open, Math.min(1, t/0.35));
     return true;
   });
-  if (wes.burp > 0){ wes.burp -= dt; open = 1; }
-  const to = wes.burp > 0 ? c : wesDials(wes.n), ease = tapeCalm() ? 1 : 1 - Math.exp(-dt/240);
+  wesPuffs(dt);
+  if (wes.fly){
+    wesWhizz(dt);
+    wes.raf = requestAnimationFrame(wesStep);
+    return;
+  }
+  const to = wesDials(wes.n), ease = tapeCalm() ? 1 : 1 - Math.exp(-dt/240);
   let moving = false;
   ['g','k','b'].forEach(d=>{
     c[d] = Math.abs(to[d] - c[d]) < 0.003 ? to[d] : c[d] + (to[d] - c[d])*ease;
     if (c[d] !== to[d]) moving = true;
   });
   ladPaint({...c, m:open}, scEl('wesLad'));
-  if (moving || wes.bites.length || wes.burp > 0) wes.raf = requestAnimationFrame(wesStep);
+  if (moving || wes.bites.length || wes.puffs.length) wes.raf = requestAnimationFrame(wesStep);
+}
+
+/* Letting go. He swells for a moment, then loops three times across and twice
+   up and down the whole screen, tray and all, shrinking the whole way and
+   slowing as the air runs out. The path starts and ends on his plinth. */
+function wesWhizz(dt){
+  const was = wes.fly, c = wes.cur, lad = scEl('wesLad'), body = lad.querySelector('.wesfly');
+  wes.fly += dt;
+  const t = wes.fly - WES_PUFF;
+  if (t < 0){
+    const k = wes.fly/WES_PUFF, z = 1 + 0.14*k + 0.02*Math.sin(wes.fly/18);
+    wes.cur = {g:1, k:0, b:1};
+    body.setAttribute('transform', 'translate(0 318) scale('+z.toFixed(3)+') translate(0 -318)');
+    ladPaint({...wes.cur, m:0}, lad);
+    return;
+  }
+  if (was < WES_PUFF){ wesRasp(WES_WHIZZ/1000); buzz(60); }
+  if (t >= WES_WHIZZ){
+    wesLand();
+    wesShow('Again!'); wesSay('Again! Again!'); wesHop();
+    return;
+  }
+  const p = 1 - Math.pow(1 - t/WES_WHIZZ, 1.6), left = 1 - p;
+  const box = lad.firstElementChild.getBoundingClientRect(), all = scEl('wes').getBoundingClientRect(), s = Math.min(box.width/240, box.height/318) || 1;
+  const mid = 318 - 45 - 75*left, room = 42 + 60*left;           // his middle, and how much of him there is round it
+  const midY = box.bottom - (318 - mid)*s;
+  const reach = (px)=>Math.max(0, px/s - room);
+  const side = Math.sin(p*Math.PI*6), lift = Math.sin(p*Math.PI*4);
+  const x = side*reach(side < 0 ? box.left + box.width/2 - all.left : all.right - box.left - box.width/2);
+  const y = -lift*reach(lift > 0 ? midY - all.top : all.bottom - midY);
+  wes.cur = {g:left, k:0, b:left};
+  body.setAttribute('transform', 'translate('+x.toFixed(1)+' '+y.toFixed(1)+') rotate('+(p*1440).toFixed(0)+' 0 '+mid.toFixed(1)+')');
+  ladPaint({...wes.cur, m:0.9, fly:true}, lad);   // no world to spin round with
+  if (Math.floor(t/70) !== Math.floor((t - dt)/70)) wesPuff(x, y + mid, 5 + 9*left);
+}
+/* Back on his plinth and wee, whether he got there or the game was shut. */
+function wesLand(){
+  wes.fly = 0; wes.cur = wesDials(wes.n);
+  scEl('wes').classList.remove('whizz');
+  const lad = scEl('wesLad');
+  lad.querySelector('.wesfly').removeAttribute('transform');
+  ladPaint(wes.cur, lad);
+}
+/* The air he leaves behind him. */
+function wesPuff(x, y, r){
+  const el = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  el.setAttribute('cx', x.toFixed(1)); el.setAttribute('cy', y.toFixed(1)); el.setAttribute('fill', '#FFF8EA');
+  scEl('wesLad').querySelector('.wespuffs').appendChild(el);
+  wes.puffs.push({el, r, t:0});
+}
+function wesPuffs(dt){
+  wes.puffs = wes.puffs.filter(q=>{
+    q.t += dt/650;
+    if (q.t >= 1){ q.el.remove(); return false; }
+    q.el.setAttribute('r', (q.r*(0.5 + q.t)).toFixed(1));
+    q.el.setAttribute('opacity', (0.75*(1 - q.t)).toFixed(2));
+    return true;
+  });
+}
+/* The noise of it: a rasp that flutters and drops as he empties. iPhones only
+   let sound start from a touch, so the first press in the game wakes it. */
+let wesAudio = null, wesRasping = null;
+function wesWake(){
+  try {
+    if (!wesAudio) wesAudio = new (window.AudioContext || window.webkitAudioContext)();
+    if (wesAudio.state !== 'running') wesAudio.resume();
+  } catch(e){}
+}
+function wesRasp(sec){
+  if (wes.mute || !wesAudio || wesAudio.state !== 'running') return;
+  try {
+    const a = wesAudio, t = a.currentTime, end = t + sec;
+    const osc = a.createOscillator(), lfo = a.createOscillator(), deep = a.createGain(), soft = a.createBiquadFilter(), vol = a.createGain();
+    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(520, t); osc.frequency.exponentialRampToValueAtTime(95, end);
+    lfo.frequency.setValueAtTime(31, t); lfo.frequency.linearRampToValueAtTime(13, end);
+    deep.gain.setValueAtTime(110, t); deep.gain.linearRampToValueAtTime(30, end);
+    soft.type = 'lowpass'; soft.frequency.value = 1500;
+    vol.gain.setValueAtTime(0.0001, t); vol.gain.exponentialRampToValueAtTime(0.12, t + 0.05);
+    vol.gain.setValueAtTime(0.12, end - 0.6); vol.gain.exponentialRampToValueAtTime(0.0001, end);
+    lfo.connect(deep); deep.connect(osc.frequency);
+    osc.connect(soft); soft.connect(vol); vol.connect(a.destination);
+    osc.start(t); lfo.start(t); osc.stop(end); lfo.stop(end);
+    wesRasping = [osc, lfo];
+  } catch(e){}
+}
+function wesHush(){
+  try { speechSynthesis.cancel(); } catch(e){}
+  if (wesRasping) wesRasping.forEach(o=>{ try { o.stop(); } catch(e){} });
+  wesRasping = null;
 }
 
 function wesOpen(n){
@@ -10590,14 +10694,15 @@ function wesOpen(n){
     const b = document.createElement('button');
     b.id = 'wesLad'; b.className = 'lad'; b.type = 'button'; b.setAttribute('aria-label', 'The lad');
     b.innerHTML = '<svg viewBox="-120 0 240 318" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><clipPath id="wesFloor"><rect x="-400" y="-300" width="800" height="618"/></clipPath><g clip-path="url(#wesFloor)"><g class="ladsun"></g></g>'+
-      '<g class="ladbod"></g><g class="ladbite"></g></svg>';
-    b.onclick = ()=>{ buzz(10); if (!tapeCalm()) wesHop(); wesShow('Hee hee!'); wesSay('Hee hee!'); };
+      '<g class="wespuffs"></g><g class="wesfly"><g class="ladbod"></g></g><g class="ladbite"></g></svg>';
+    b.onclick = ()=>{ if (wes.fly) return; buzz(10); if (!tapeCalm()) wesHop(); wesShow('Hee hee!'); wesSay('Hee hee!'); };
     scEl('wesStage').appendChild(b);
     const sky = skyArt(14, 240);
     scEl('wesTop').style.background = sky.back;
     scEl('wesLand').innerHTML = sky.art;
   }
-  Object.assign(wes, {on:true, n, tab:'food', mute:wesSaved().mute, cur:wesDials(n), bites:[], burp:0, heard:false});
+  wesWake();
+  Object.assign(wes, {on:true, n, tab:'food', mute:wesSaved().mute, cur:wesDials(n), bites:[], puffs:[], fly:0, heard:false});
   scEl('wes').hidden = false;
   document.body.classList.add('wes');
   document.querySelector('.wrap').inert = scEl('dock').inert = true;
@@ -10610,9 +10715,10 @@ function wesClose(){
   if (!wes.on) return;
   wes.on = false;
   cancelAnimationFrame(wes.raf); wes.raf = 0;
-  scEl('wesLad').querySelector('.ladbite').innerHTML = '';
-  wes.bites = [];
-  try { speechSynthesis.cancel(); } catch(e){}
+  scEl('wesLad').querySelectorAll('.ladbite,.wespuffs').forEach(g=>{ g.innerHTML = ''; });
+  wes.bites = []; wes.puffs = [];
+  wesLand();
+  wesHush();
   wesKeep();
   scEl('wes').hidden = true;
   document.body.classList.remove('wes');
@@ -10644,10 +10750,10 @@ function wesClose(){
   };
   /* A phone won't speak until a finger has lifted once, so if the first word
      was swallowed, say it again then. */
-  root.addEventListener('pointerup', ()=>{ if (!wes.heard && wes.said) wesSay(wes.said); });
+  root.addEventListener('pointerup', ()=>{ wesWake(); if (!wes.heard && wes.said) wesSay(wes.said); });
   scEl('wesMute').onclick = ()=>{
     wes.mute = !wes.mute;
-    if (wes.mute) try { speechSynthesis.cancel(); } catch(e){}
+    if (wes.mute) wesHush();
     wesMuteFace(); wesKeep();
   };
 
