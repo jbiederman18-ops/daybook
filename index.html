@@ -3622,7 +3622,7 @@ function ladSVG(d, mini){
   const flex = clamp((g - 0.52)/0.2), ease = t => t*t*(3 - 2*t), fx = ease(flex);
   let a1 = mix(mix(16, 30, clamp(g*2)), 97, ease(clamp(flex*1.6 - 0.6))), a2 = mix(8, 192, ease(clamp(flex*1.5)));
   a1 = mix(a1, 146, ease(k)); a2 = mix(a2, 200, ease(k));
-  a1 = mix(a1, 34, ease(clamp(b*2.2))); a2 = mix(a2, -48, ease(clamp(b*2.2)));
+  a1 = mix(a1, 48, ease(clamp(b*2.2))); a2 = mix(a2, -62, ease(clamp(b*2.2)));
   const uL = mix(13, 39, up), fL = mix(13, 38, up), R = Math.PI/180;
   const sx = sh - mix(0, 1, buff), sy = shY + mix(5, 9, buff);
   const ex = sx + Math.sin(a1*R)*uL, ey = sy + Math.cos(a1*R)*uL;
@@ -3634,7 +3634,8 @@ function ladSVG(d, mini){
      turned over in one go and never eased from one side to the other: a thumb
      sliding across the palm is on the wrong side for half the trip, and he can
      stand all day at any point of it.
-       arm down, or hand on belly -- the back of it, thumb nearest him
+       arm down -- the back of it, thumb nearest him
+       hands on hips -- the backs of his fingers round the front, thumb behind his waist
        arm out or up -- the palm, thumb on top and then nearest his head
        under the world -- the backs of his fingers over its edge, thumb behind
      Units are half a palm: x across it, y out from the wrist. A finger is its
@@ -3646,9 +3647,9 @@ function ladSVG(d, mini){
     GRIP = {f:[[-0.7,1,-0.72,2.2],[-0.24,1.1,-0.24,2.46],[0.24,1.1,0.24,2.46],[0.7,1,0.7,2.24]], t:null, palm:[0.45,0.7,0.9]};
   const pose = (A, B, t) => ({f:A.f.map((q, i)=>q.map((v, j)=>mix(v, B.f[i][j], t))), t:A.t.map((v, i)=>mix(v, B.t[i], t)), palm:A.palm.map((v, i)=>mix(v, B.palm[i], t))});
   const hip2 = ease(clamp(b*2.2)), shut = clamp((fx - 0.15)*3)*(1 - clamp(k*2));
-  const P = a2 < 40 ? BACK : k > 0.6 ? GRIP : pose(OPEN, FIST, shut);
+  const P = a2 < 0 || k > 0.6 ? GRIP : a2 < 40 ? BACK : pose(OPEN, FIST, shut);
   /* the wrist bends in a little on a fist, and more to lie on the world */
-  const a3 = a2 + (a2 < 40 ? 0 : 8*shut + 32*ease(k));
+  const a3 = a2 + (a2 < 0 ? 14*hip2 : a2 < 40 ? 0 : 8*shut + 32*ease(k));
   const hs = mix(5, 10.4, buff), ux = Math.sin(a3*R), uy = Math.cos(a3*R);
   const hp = (x, y) => [wx + (x*uy + y*ux)*hs, wy + (-x*ux + y*uy)*hs];
   const cap = (x0, y0, x1, y1, w0, w1) => limb(...hp(x0, y0), ...hp(x1, y1), w0*hs, w1*hs, (w0+w1)/2*hs, (w0+w1)/2*hs);
