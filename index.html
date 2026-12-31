@@ -3635,11 +3635,12 @@ function ladSVG(d, mini){
      Units are half a palm: x across it, y out from the wrist. A finger is its
      [knuckle x, y, tip x, y]; the thumb has a joint, so it has three points. It
      is part of the hand's own shape, with one crease (c) drawn where it parts
-     from the palm, or right round the tip when it's folded over a fist. */
+     from the palm, or right round the tip when it's folded over a fist. Thumbs point in at
+     him: we see the backs of his hands when they hang, the palms once up. */
   const LOOSE = {f:[[-0.66,1.1,-0.5,2.05],[-0.2,1.2,-0.13,2.3],[0.26,1.15,0.24,2.2],[0.68,1,0.56,1.8]], t:[-0.42,0.42,-0.86,0.98,-0.98,1.46], w:[0.34,0.3], gap:0.5,
       c:[-0.9,1.72,-0.7,1.7,-0.7,1.45,-0.68,1.25,-0.6,1.1,-0.5,0.92,-0.36,0.84]},
-    FIST = {f:[[-0.72,1.2,-0.74,1.42],[-0.25,1.28,-0.25,1.56],[0.24,1.28,0.25,1.54],[0.7,1.18,0.73,1.36]], t:[-0.5,0.42,-0.42,0.86,0.3,1], w:[0.38,0.31], gap:0.6,
-      c:[-0.8,1,-0.62,1.22,-0.2,1.24,0.6,1.34,0.6,1,0.6,0.66,0.05,0.7]},
+    FIST = {f:[[-0.7,1.18,-0.73,1.36],[-0.24,1.28,-0.25,1.54],[0.25,1.28,0.25,1.56],[0.72,1.2,0.74,1.42]], t:[0.5,0.42,0.42,0.86,-0.3,1], w:[0.38,0.31], gap:0.6,
+      c:[0.8,1,0.62,1.22,0.2,1.24,-0.6,1.34,-0.6,1,-0.6,0.66,-0.05,0.7]},
     GRIP = {f:[[-0.72,1.1,-0.85,2.1],[-0.24,1.25,-0.24,2.42],[0.26,1.2,0.4,2.36],[0.7,1,1,1.95]], t:[0.42,0.4,0.98,0.82,1.34,1.28], w:[0.32,0.3], gap:0.35,
       c:[1.17,1.45,1.02,1.27,0.92,1.15,0.82,1.03,0.7,0.95,0.58,0.87,0.42,0.84]};
   const pose = (A, B, t) => ({f:A.f.map((q, i)=>q.map((v, j)=>mix(v, B.f[i][j], t))), t:A.t.map((v, i)=>mix(v, B.t[i], t)), c:A.c.map((v, i)=>mix(v, B.c[i], t)),
