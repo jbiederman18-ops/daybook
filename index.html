@@ -3630,44 +3630,44 @@ function ladSVG(d, mini){
   const uw = mix(3.8, 11, buff), ew = mix(3.4, 8.5, buff), ww = mix(2.9, 5.6, buff), delt = mix(4, 20, buff);
 
   /* ---- hands: four fingers and a thumb, posed by what the arm is doing ----
-     Every pose has the same parts, so one eases into the next: hanging loose,
-     a fist for the flex, open against the world, loose again on his hip.
+     Which side of the hand we see decides where the thumb goes, so a hand is
+     turned over in one go and never eased from one side to the other: a thumb
+     sliding across the palm is on the wrong side for half the trip, and he can
+     stand all day at any point of it.
+       arm down, or hand on belly -- the back of it, thumb nearest him
+       arm out or up -- the palm, thumb on top and then nearest his head
+       under the world -- the backs of his fingers over its edge, thumb behind
      Units are half a palm: x across it, y out from the wrist. A finger is its
-     [knuckle x, y, tip x, y]; the thumb has a joint, so it has three points. It
-     is part of the hand's own shape, with one crease (c) drawn where it parts
-     from the palm, or right round the tip when it's folded over a fist. Thumbs point in at
-     him: we see the backs of his hands when they hang, the palms once up. */
-  const LOOSE = {f:[[-0.66,1.1,-0.5,2.05],[-0.2,1.2,-0.13,2.3],[0.26,1.15,0.24,2.2],[0.68,1,0.56,1.8]], t:[-0.42,0.42,-0.86,0.98,-0.98,1.46], w:[0.34,0.3], gap:0.5,
-      c:[-0.9,1.72,-0.7,1.7,-0.7,1.45,-0.68,1.25,-0.6,1.1,-0.5,0.92,-0.36,0.84]},
-    FIST = {f:[[-0.7,1.18,-0.73,1.36],[-0.24,1.28,-0.25,1.54],[0.25,1.28,0.25,1.56],[0.72,1.2,0.74,1.42]], t:[0.5,0.42,0.42,0.86,-0.3,1], w:[0.38,0.31], gap:0.6,
-      c:[0.8,1,0.62,1.22,0.2,1.24,-0.6,1.34,-0.6,1,-0.6,0.66,-0.05,0.7]},
-    GRIP = {f:[[-0.72,1.1,-0.85,2.1],[-0.24,1.25,-0.24,2.42],[0.26,1.2,0.4,2.36],[0.7,1,1,1.95]], t:[0.42,0.4,0.98,0.82,1.34,1.28], w:[0.32,0.3], gap:0.35,
-      c:[1.17,1.45,1.02,1.27,0.92,1.15,0.82,1.03,0.7,0.95,0.58,0.87,0.42,0.84]};
-  const pose = (A, B, t) => ({f:A.f.map((q, i)=>q.map((v, j)=>mix(v, B.f[i][j], t))), t:A.t.map((v, i)=>mix(v, B.t[i], t)), c:A.c.map((v, i)=>mix(v, B.c[i], t)),
-    w:A.w.map((v, i)=>mix(v, B.w[i], t)), gap:mix(A.gap, B.gap, t)});
-  const hip2 = ease(clamp(b*2.2)), P = pose(pose(pose(LOOSE, FIST, fx), GRIP, ease(k)), LOOSE, hip2);
-  const hs = mix(5, 10.4, buff), ux = Math.sin(a2*R), uy = Math.cos(a2*R);
+     [root x, y, tip x, y], little finger last; the thumb has a joint, so it has
+     three points. palm is laid over the fingers' roots, [y, y, width]. */
+  const BACK = {f:[[-0.68,0.95,-0.58,2.12],[-0.23,1,-0.17,2.34],[0.23,1,0.24,2.26],[0.67,0.9,0.62,1.96]], t:[-0.5,0.4,-1.04,0.88,-1.16,1.42], palm:[0.45,0.62,0.9]},
+    OPEN = {f:[[0.68,1,0.86,2.05],[0.24,1.05,0.3,2.32],[-0.22,1.05,-0.27,2.24],[-0.66,0.95,-0.82,1.85]], t:[0.5,0.4,1.12,0.8,1.5,1.3], palm:[0.45,0.66,0.9]},
+    FIST = {f:[[0.72,1.52,0.7,0.95],[0.24,1.62,0.24,0.95],[-0.24,1.58,-0.23,0.95],[-0.7,1.42,-0.66,0.92]], t:[0.62,0.42,0.72,0.72,-0.22,0.8], palm:[0.4,0.42,0.8]},
+    GRIP = {f:[[-0.7,1,-0.72,2.2],[-0.24,1.1,-0.24,2.46],[0.24,1.1,0.24,2.46],[0.7,1,0.7,2.24]], t:null, palm:[0.45,0.7,0.9]};
+  const pose = (A, B, t) => ({f:A.f.map((q, i)=>q.map((v, j)=>mix(v, B.f[i][j], t))), t:A.t.map((v, i)=>mix(v, B.t[i], t)), palm:A.palm.map((v, i)=>mix(v, B.palm[i], t))});
+  const hip2 = ease(clamp(b*2.2)), shut = clamp((fx - 0.15)*3)*(1 - clamp(k*2));
+  const P = a2 < 40 ? BACK : k > 0.6 ? GRIP : pose(OPEN, FIST, shut);
+  /* the wrist bends in a little on a fist, and more to lie on the world */
+  const a3 = a2 + (a2 < 40 ? 0 : 8*shut + 32*ease(k));
+  const hs = mix(5, 10.4, buff), ux = Math.sin(a3*R), uy = Math.cos(a3*R);
   const hp = (x, y) => [wx + (x*uy + y*ux)*hs, wy + (-x*ux + y*uy)*hs];
   const cap = (x0, y0, x1, y1, w0, w1) => limb(...hp(x0, y0), ...hp(x1, y1), w0*hs, w1*hs, (w0+w1)/2*hs, (w0+w1)/2*hs);
   const hand = {
-    palm:cap(0, 0.35, 0, 1, 0.72, 0.95),
-    fingers:P.f.map(q=>cap(...q, P.w[0], P.w[0]*0.88)).join(''),
-    gaps:[0, 1, 2].map(i=>{
-      const [a, c] = [P.f[i], P.f[i+1]], tip = Math.min(a[3], c[3]) + 0.12, x = (a[2] + c[2])/2, x0 = (a[0] + c[0])/2;
-      const [p, q] = [hp(x, tip), hp(mix(x, x0, Math.min(1, P.gap)), tip - 0.55 - P.gap*0.25)];
-      return 'M'+f(p[0])+','+f(p[1])+'L'+f(q[0])+','+f(q[1]);
-    }).join(''),
-    thumb:cap(P.t[0], P.t[1], P.t[2], P.t[3], P.w[1]*1.35, P.w[1]*1.05)+cap(P.t[2], P.t[3], P.t[4], P.t[5], P.w[1]*1.05, P.w[1]*0.86),
-    crease:P.c.reduce((o, v, i)=>i % 2 ? o : o + (i === 0 ? 'M' : i % 4 === 2 ? 'Q' : ' ') + hp(v, P.c[i+1]).map(f).join(','), '')
+    palm:cap(0, 0.2, 0, 0.95, 0.62, 0.92),
+    fingers:P.f.map(q=>cap(...q, 0.29, 0.27)),
+    roots:cap(0, P.palm[0], 0, P.palm[1], P.palm[2]*0.8, P.palm[2]),
+    thumb:P.t ? cap(P.t[0], P.t[1], P.t[2], P.t[3], 0.36, 0.33)+cap(P.t[2], P.t[3], P.t[4], P.t[5], 0.33, 0.28) : '',
+    ball:P.t ? cap(P.t[0]*0.4, 0.4, P.t[0]*0.78, P.t[1] - 0.04, 0.5, 0.48) : ''
   };
+  /* The line round one finger. Where it meets the palm there isn't one. */
+  const drawn = p => '<path d="'+p+'" fill="'+INK+'" stroke="'+INK+'" stroke-width="'+f(mix(1.9, 3.2, buff))+'" stroke-linejoin="round"/><path d="'+p+'" fill="'+SKIN+'"/>';
   const arm = both(inked(
     ball(sx, sy, delt)+
     limb(sx, sy, ex, ey, uw, ew, mix(3.8, 16 + 5*fx, buff), mix(3.8, 15, buff))+
     limb(ex, ey, wx, wy, ew, ww, mix(3.4, 13, buff), mix(3.4, 11.5, buff))+
-    hand.palm + hand.fingers + hand.thumb, SKIN)+
-    (mini ? '' : '<path d="'+hand.gaps+'" fill="none" stroke="'+INK+'" stroke-width="'+f(mix(1.1, 1.7, buff))+'" stroke-linecap="round"/>'+
-      '<path d="'+hand.thumb+'" fill="'+SKIN+'"/>'+
-      '<path d="'+hand.crease+'" fill="none" stroke="'+INK+'" stroke-width="'+f(mix(1.2, 1.9, buff))+'" stroke-linecap="round" stroke-linejoin="round"/>')+
+    hand.palm + hand.fingers.join('') + hand.thumb, SKIN)+
+    (mini ? '' : hand.fingers.map(drawn).join('')+'<path d="'+hand.roots+'" fill="'+SKIN+'"/>'+
+      drawn(hand.thumb)+'<path d="'+hand.ball+'" fill="'+SKIN+'"/>')+
     crease('M'+f(sx-delt*0.35)+','+f(sy+delt*0.78)+'Q'+f(sx+delt*0.5)+','+f(sy+delt*0.95)+' '+f(sx+delt*0.86)+','+f(sy+delt*0.1), cut*(1-fx))+
     crease('M'+f(mix(sx,ex,0.42))+','+f(mix(sy,ey,0.42)-9)+'q9,-6 15,3', cut*clamp(fx*4-3)*(1-k)*(1-hip2)));
 
